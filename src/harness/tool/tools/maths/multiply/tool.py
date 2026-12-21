@@ -10,7 +10,7 @@ async def multiply(x: float, y: float) -> str:
         y: second factor
 
     Returns:
-        The product of the two factors as a float
+        The product of the two factors, as a string
     """
 
     return str(x * y)

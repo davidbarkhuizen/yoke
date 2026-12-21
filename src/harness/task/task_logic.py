@@ -6,7 +6,7 @@ from common.file_utils import read_binary_file_async, read_text_file_async
 from config import YokeConfig
 from harness.run_folder import save_run
 from harness.tether import prompt_and_handle_tool_calls
-from markdown.display import display_error, display_text_as_markdown
+from markdown.display import display_error, display_plain, display_text_as_markdown
 from markdown.render import dict_list_to_markdown_table, markdown_file_block_for_text_file
 from model.model import RawPromptRequest, RawPromptResponse, TextFile
 
@@ -80,12 +80,12 @@ async def load_input_files(console, files_folder: Path) -> list[TextFile]:
         name: str = path.relative_to(files_folder).as_posix()
         data: bytes = await read_binary_file_async(path)
         if b"\x00" in data:
-            console.print(f"skipped: {name} (binary)", markup=False, highlight=False)
+            display_plain(console, f"skipped: {name} (binary)")
             continue
         try:
             text: str = data.decode("utf-8")
         except UnicodeDecodeError:
-            console.print(f"skipped: {name} (not valid UTF-8)", markup=False, highlight=False)
+            display_plain(console, f"skipped: {name} (not valid UTF-8)")
             continue
         text_files.append(TextFile(path=name, text=text))
     return text_files
@@ -98,8 +98,7 @@ async def load_user_prompt_for_task_from_disk(console, user_prompt_root_folder_p
     try:
         user_prompt_text = await read_text_file_async(user_prompt_text_file_path)
     except FileNotFoundError:
-        error: str = f"error: **user prompt text does not exist @  {user_prompt_root_folder_path}**"
-        display_text_as_markdown(console, error)
+        display_error(console, f"no user specification at {user_prompt_text_file_path}")
         return None
 
     user_prompt_files_folder: Path = user_prompt_root_folder_path / "files"

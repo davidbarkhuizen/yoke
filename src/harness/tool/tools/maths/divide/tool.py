@@ -6,8 +6,8 @@ async def divide(dividend: float, divisor: float) -> str:
     return the quotient of two real numbers (floats)
 
     Args:
-        x: dividend
-        y: divisor
+        dividend: the number to divide
+        divisor: the number to divide by
 
     Returns:
         The quotient of the two numbers

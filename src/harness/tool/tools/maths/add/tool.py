@@ -10,7 +10,7 @@ async def add(x: float, y: float) -> str:
         y: second addend
 
     Returns:
-        A sum as a float
+        The sum, as a string
     """
     return str(x + y)
 
