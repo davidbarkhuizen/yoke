@@ -8,55 +8,61 @@ top of the raw model.
 
 ## Requirements
 
-- Python 3.10+
+- Python 3.10 or later (CI tests 3.10 and 3.14)
 - A reachable Ollama server with at least one model pulled
 - `arp-scan` (optional, only for the `arp-scan` helper in the launcher script)
 
-Runtime dependencies are listed in `requirements.txt` (`ollama`, `httpx`,
-`pydantic`, `dacite`, `aiofiles`, `rich`, `tabulate`); development dependencies
-(`pytest`, `pytest-asyncio`) are in `requirements.dev.txt`.
+Runtime dependencies are pinned in `requirements.txt` (`ollama`, `httpx`,
+`pydantic`, `dacite`, `aiofiles`, `rich`); development dependencies (`pytest`,
+`pytest-asyncio`) in `requirements.dev.txt`.
 
 ## Install
 
-The `yoke` launcher script wraps virtual-environment setup and execution:
+The `yoke` launcher script wraps virtual-environment setup and execution. Run it
+as `./yoke`:
 
 ```
-. yoke install     # create .venv and install runtime + dev requirements
+./yoke install     # create .venv and install runtime + dev requirements
+./yoke clean       # remove __pycache__ folders and .pytest_cache
+./yoke help        # list the launcher's commands
 ```
 
 This creates `.venv/` in the repository root and installs everything into it.
 
 ## Configure
 
-Configuration is read from `yoke.config.json` in the working directory. If the
-file is missing it is created with defaults on first run.
+Configuration is read from `yoke.config.json` in the working directory, or from
+the file named with `--config`. If `yoke.config.json` is missing it is created with
+the defaults on first run; a file named with `--config` must exist. An invalid file
+stops the harness with one line saying what is wrong.
 
-```json
-{
-  "ollama": {
-    "host": "localhost",
-    "port": 11434,
-    "default_model": "qwen3.6:35b-a3b"
-  },
-  "folders": {
-    "system": "system",
-    "user": "user"
-  },
-  "log": { "root_folder": "log" }
-}
-```
+The defaults are defined in one place, `src/config.py`, and the shipped
+`yoke.config.json` is a copy of them (a test checks that the two agree). The
+settings:
 
-- `ollama.host` / `ollama.port` — where the Ollama server is listening
-- `ollama.default_model` — the model selected at startup (change it at runtime
+- `ollama.host` / `ollama.port`: where the Ollama server is listening
+- `ollama.default_model`: the model selected at startup (change it at runtime
   with `use-model`)
-- `folders.system` — root of the task template tree
-- `folders.user` — root of user specifications and generated output
+- `folders.system`: root of the task template tree
+- `folders.user`: root of user specifications and generated output
+- `log.root_folder`: where the raw log of every model request goes (see
+  [Log](#log))
+- `harness.max_tool_rounds`: how many rounds of tool calls one request may make
+  (see [Tools](#tools))
+
+To point at another server without editing the shipped file, keep a local copy
+and name it:
+
+```
+./yoke --config my.config.json
+```
 
 ## Run
 
 ```
-. yoke             # start the interactive harness
-. yoke test        # run the pytest suite (from src/)
+./yoke                     # start the interactive harness
+./yoke --config FILE       # ... with another config file
+./yoke test                # run the test suite (pytest; extra arguments go to pytest)
 ```
 
 Starting the harness prints the command table and drops you at a prompt showing
@@ -66,25 +72,36 @@ the active model:
 qwen3.6:35b-a3b >
 ```
 
-Enter `exit` or `quit` to leave.
+Only the command name is case-blind; the rest of the line reaches the command
+exactly as typed.
+
+- `exit`, `quit` or Ctrl-D leave the harness.
+- Ctrl-C at the prompt clears the line.
+- Ctrl-C while a command runs (for example while a response streams) cancels that
+  command and returns to the prompt. The cancelled request is still written to
+  the log.
 
 ## Commands
 
 | Command | Usage | Description |
 | --- | --- | --- |
 | `help` | `help` | Print the command table |
-| `list-models` | `list-models` | List models available on the Ollama server |
+| `list-models` | `list-models` | List models available on the Ollama server; sizes in decimal GB / MB |
 | `list-tasks` | `list-tasks` | List task templates found under `system/task/` |
 | `list-tools` | `list-tools` | List registered tools |
-| `ps` | `ps` | Show models currently loaded by Ollama (`/api/ps`) |
-| `use-model` | `use-model [model]` | Switch the active model for the session |
-| `?` | `? [natural language query]` | One-shot query to the model (tool-calling enabled) |
-| `dialog` | `dialog` | Multi-turn conversation with message history (tool-calling enabled) |
-| `!` | `! [task-name] [user-specification]` | Run a task template against a user specification |
-| `call-tool` | `call-tool [tool-name] [arguments-map]` | Invoke a registered tool directly |
+| `ps` | `ps` | Show models currently loaded by Ollama |
+| `use-model` | `use-model [model]` | Switch the active model for the session; the name must be on the server (`foo` matches `foo:latest`) |
+| `?` | `? [natural language query]` | One-shot query to the model, with every tool |
+| `dialog` | `dialog` | Multi-turn conversation with message history, with the `LLM` and `TEMPORAL` tools |
+| `!` | `! [task-name] [user-specification]` | Run a task template against a user specification, with no tools |
+| `call-tool` | `call-tool [tool-name] [arguments as a JSON object]` | Invoke a registered tool directly, e.g. `call-tool divide {"dividend": 1, "divisor": 4}` |
 
-Within `dialog`, enter `!new` to clear the conversation history or `!exit` to
-return to the main prompt.
+Within `dialog`, enter `!new` to clear the conversation history, and `!exit` or
+Ctrl-D to return to the main prompt. Ctrl-C at the dialog prompt clears the line;
+during a response it cancels that turn, and the history stays as it was before it.
+
+Errors are shown as one line starting `error:`. If the Ollama server can't be
+reached, the command says `cannot reach ollama at host:port`.
 
 ## Tasks
 
@@ -102,18 +119,26 @@ user/
         ├── specification.md       # the problem description
         ├── files/                 # optional supporting input files
         └── generated/
-            └── <YYYYMMDD_HHMMSS>/  # one folder per run
+            └── <YYYYMMDD>/
+                └── <HHMMSS>/      # one folder per run
 ```
 
 Task names may be nested (any directory under `system/task/` containing a
 `system.md`). Running `! <task-name> <specification-name>`:
 
 1. Loads `system/task/<task-name>/system.md` as the system prompt.
-2. Loads `user/task/<specification-name>/specification.md` and embeds every text
-   file found under `user/task/<specification-name>/files/` into the prompt.
-   Binary files are detected and skipped.
+2. Loads `user/task/<specification-name>/specification.md` and embeds the text
+   files under `user/task/<specification-name>/files/` into the prompt:
+   - every regular file, at any depth, **dotfiles included** (`.gitignore`,
+     `.env`, ...), except anything inside a `.git` folder: don't put secrets there
+     that the model shouldn't see
+   - each named by its path relative to `files/` (`src/app.py`), the name the
+     model is asked to use when it writes files back
+   - in sorted order, so the prompt is the same from run to run
+   - binary files and files that aren't valid UTF-8 are skipped, and each one is
+     named on the console
 3. Sends the request to the active model via
-   `prompt_and_handle_tool_calls()` in `src/harness/tether.py`.
+   `prompt_and_handle_tool_calls()` in `src/harness/tether.py`. Tasks get no tools.
 4. Writes the response into a timestamped run folder (see [Output](#output)).
 
 Task templates included in this repository:
@@ -122,9 +147,9 @@ Task templates included in this repository:
 
 ## Queries and dialog
 
-`?` and `dialog` write their output under `user/query/<YYYYMMDD>/<HHMM_SS>/`
-using the same artifact layout as tasks. `dialog` additionally carries a message
-history across turns.
+`?` writes its output under `user/query/<YYYYMMDD>/<HHMMSS>/` and `dialog` under
+`user/dialog/<YYYYMMDD>/<HHMMSS>/` (one folder per turn), with the same layout as
+tasks. `dialog` additionally carries a message history across turns.
 
 ## Output
 
@@ -138,10 +163,62 @@ Each run folder may contain:
 | `stats.json` | Timing and token counts for the run |
 | `files/` | Text files extracted from fenced code blocks in `output.md` |
 
+Every run gets a new folder. A second run in the same second gets
+`<HHMMSS>-02`, then `-03`, and so on, so the folders sort in order. The harness
+prints the folder at the end of each run.
+
+### Files in the model's response
+
+A file in the response is a fenced code block whose previous line is its path
+in bold inline code:
+
+````
+**`src/app.py`**
+```python
+print("hello")
+```
+````
+
+The block's outer fence must be longer than any fence inside the file, as in
+CommonMark: a markdown file that contains three-backtick blocks is wrapped in four
+backticks. The `write-code` and `find-and-fix-bugs` prompts ask for this, and for a
+language name on every inner opening fence. When a model uses three backticks
+anyway, an inner fence that carries a language name (```` ```python ````) is taken
+to open a nested block, and the bare fence after it to close that block, so the
+file still comes back whole.
+
+Files are written under the run's `files/` folder only. A path that is absolute,
+leaves the folder (`../x`, or through a symlink) or names the folder itself is
+refused and reported (`refused: <path> (outside files/)`); a file that can't be
+written is reported as `failed:`; a block that never closes is written up to the
+end of the response and reported as `unterminated:`. The other files are still
+written.
+
+## Log
+
+Every request to the model is appended to `<log.root_folder>/<YYYYMMDD>.log`
+(`log/` by default), every tool round included, and failed or cancelled requests
+too. Each entry starts with a header line giving the time, the model and the
+tool round, followed by the raw response chunks.
+
 ## Tools
 
-Tools are Python callables the model can invoke during `?` and `dialog` (and
-directly via `call-tool`). Each tool lives at
+Tools are Python callables the model can invoke during `?` (every tool) and
+`dialog` (the `LLM` and `TEMPORAL` tools), and that you can call directly with
+`call-tool`. Tasks get no tools.
+
+When a tool fails (an unknown tool name, arguments that don't fit, or an
+exception), the model receives the text `error: <what happened>` as the tool's
+result and can recover. A request may make at most `harness.max_tool_rounds`
+rounds of tool calls (default 10); at the limit every pending call is answered
+with an error, the model is asked once more with no tools, and the run is marked
+failed.
+
+The model sees each tool's schema, which Ollama builds from the function's
+signature and the `Args:` section of its docstring; a test checks that every tool
+and every parameter is described.
+
+Each tool lives at
 `src/harness/tool/tools/<group>/<name>/tool.py` and exposes a `new_tool()`
 factory returning a `Tool(function, tags)`.
 
@@ -167,11 +244,14 @@ Built-in tools:
 src/
 ├── entrypoint.py                  # starts the asyncio run loop
 ├── config.py                      # YokeConfig, JSON load/save
-├── common/file_utils.py           # async file IO, binary detection
+├── common/file_utils.py           # async file IO, safe_child_path()
 ├── markdown/                      # parse / render / display markdown
 ├── model/model.py                 # dataclasses: Tool, RawPromptRequest, ...
 └── harness/
     ├── yoke.py                    # command registry and REPL loop
+    ├── interrupt.py               # Ctrl-C handling
+    ├── run_folder.py              # new_run_folder(), save_run()
+    ├── raw_log.py                 # the log of every request
     ├── tether.py                  # Ollama chat + tool-call handling
     ├── command/commands/          # one module per command
     └── tool/
@@ -181,7 +261,10 @@ src/
 
 system/task/<name>/system.md       # task templates
 user/task/<spec>/                  # user specifications and run output
-user/query/<date>/                 # ? and dialog output
+user/query/<date>/                 # ? output
+user/dialog/<date>/                # dialog output
+log/                               # raw request log
+tests/                             # pytest suite, with a fake Ollama client
 docs/                              # reference notes
 setup/                             # Ollama / model setup notes
 ```

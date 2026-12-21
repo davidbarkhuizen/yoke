@@ -79,3 +79,12 @@ def test_launcher_passes_every_argument_to_the_harness(tmp_path: Path) -> None:
         ["bash", "./yoke", "--config", "x"], cwd=tmp_path, env=env, capture_output=True, text=True, check=True
     )
     assert result.stdout.strip() == "['--config', 'x']"
+
+
+def test_shipped_config_equals_the_defaults() -> None:
+    from dataclasses import asdict
+
+    from config import YokeConfig
+
+    shipped = json.loads((REPO / "yoke.config.json").read_text())
+    assert shipped == asdict(YokeConfig())
