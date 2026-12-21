@@ -1,30 +1,32 @@
 import json
 from dataclasses import asdict, dataclass, field
-from enum import Enum
 from typing import Any
 
 from dacite import DaciteError, from_dict
-from dacite.config import Config
 
 CONFIG_FILE_PATH = "./yoke.config.json"
 
 
+# The one source of defaults (W12). The shipped yoke.config.json equals asdict(YokeConfig()),
+# and a test keeps it that way.
+
+
 @dataclass
 class LogConfig:
-    root_folder: str = field(default_factory=lambda: "log")
+    root_folder: str = "log"
 
 
 @dataclass
 class FoldersConfig:
-    system: str = field(default_factory=lambda: "system")
-    user: str = field(default_factory=lambda: "user")
+    system: str = "system"
+    user: str = "user"
 
 
 @dataclass
 class OllamaConfig:
-    host: str = field(default_factory=lambda: "localhost")
-    port: int = field(default_factory=lambda: 11434)
-    default_model: str = field(default_factory=lambda: "qwen3.6:35b-a3b")
+    host: str = "localhost"
+    port: int = 11434
+    default_model: str = "qwen3.6:35b-a3b"
 
 
 @dataclass
@@ -34,10 +36,10 @@ class HarnessConfig:
 
 @dataclass
 class YokeConfig:
-    ollama: OllamaConfig = field(default_factory=lambda: OllamaConfig())
-    folders: FoldersConfig = field(default_factory=lambda: FoldersConfig())
-    log: LogConfig = field(default_factory=lambda: LogConfig())
-    harness: HarnessConfig = field(default_factory=lambda: HarnessConfig())
+    ollama: OllamaConfig = field(default_factory=OllamaConfig)
+    folders: FoldersConfig = field(default_factory=FoldersConfig)
+    log: LogConfig = field(default_factory=LogConfig)
+    harness: HarnessConfig = field(default_factory=HarnessConfig)
 
 
 class ConfigError(Exception):
@@ -57,14 +59,15 @@ def load_config_from_json_file(json_file_path: str) -> YokeConfig:
         raise ConfigError(f"{json_file_path} is invalid: it must hold a JSON object")
 
     try:
-        return from_dict(data_class=YokeConfig, data=data, config=Config(cast=[Enum]))
+        return from_dict(data_class=YokeConfig, data=data)
     except DaciteError as e:
         raise ConfigError(f"{json_file_path} is invalid: {e}") from e
 
 
 def write_config_to_json_file(config: YokeConfig, json_file_path: str) -> None:
     with open(json_file_path, "w") as json_file:
-        json.dump(asdict(config), json_file)
+        json.dump(asdict(config), json_file, indent=2)
+        json_file.write("\n")
 
 
 def create_new_default_config(json_config_file_path: str) -> YokeConfig:

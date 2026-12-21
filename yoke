@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
 
+# yoke: the launcher. Run it as ./yoke; each command runs in its own process.
 
-clean () {
-
-    sudo find . -exec touch {} +
+yoke_clean () {
+    # remove caches left by Python and pytest
+    find . -path ./.venv -prune -o -type d -name __pycache__ -prune -exec rm -rf {} +
+    rm -rf .pytest_cache
 }
 
-install () {
-
-    python -m venv .venv
+yoke_install () {
+    python3 -m venv .venv
 
     source .venv/bin/activate
 
@@ -18,64 +19,64 @@ install () {
     deactivate
 }
 
-test (){
-
+yoke_test () {
     source .venv/bin/activate
-    python -m pytest -v
+    python -m pytest -v "$@"
     deactivate
 }
 
-
-yoke () {
-
+yoke_harness () {
     source .venv/bin/activate
     python src/entrypoint.py "$@"
     deactivate
 }
 
-usage () {
+yoke_usage () {
     echo "-----------------------------------------------"
     echo "yoke - llm harness"
     echo "-----------------------------------------------"
     echo "usage:"
     echo
-    echo ". cli [ arp-scan | clean | install | test | yoke ]"
+    echo "./yoke [ arp-scan | clean | help | install | test ]"
     echo
-    echo
-    echo ". cli arp-scan [interface]"
+    echo "./yoke [--config PATH]       start the harness"
+    echo "./yoke arp-scan [interface]  list the hosts on the local network"
+    echo "./yoke clean                 remove __pycache__ folders and .pytest_cache"
+    echo "./yoke install               create .venv and install the requirements"
+    echo "./yoke test [pytest args]    run the tests"
 }
 
-arp_scan () {
+yoke_arp_scan () {
     sudo arp-scan --interface="$1" --localnet
 }
 
 case "${1:-}" in
 
-    clean)
-        shift
-        clean "$@"
-    ;;
-
-    install)
-        install
-    ;;
-
     arp-scan)
         shift
-        arp_scan "$@"
+        yoke_arp_scan "$@"
+    ;;
+
+    clean)
+        yoke_clean
     ;;
 
     help)
-        usage
+        yoke_usage
+    ;;
+
+    install)
+        yoke_install
     ;;
 
     test)
-        test
+        shift
+        yoke_test "$@"
     ;;
 
     *)
-        # every argument goes to the harness, options such as --config included
-        yoke "$@"
+        # no command, or options such as --config: every argument goes to the harness
+        yoke_harness "$@"
     ;;
 
 esac
