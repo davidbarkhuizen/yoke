@@ -10,6 +10,21 @@ top of the raw model.
 
 - Python 3.10 or later (CI tests 3.10 and 3.14)
 - A reachable Ollama server with at least one model pulled
+
+The default model, `qwen3.6:35b-a3b_think-code`, is `qwen3.6:35b-a3b` with a
+32k-token context window (Ollama's default is 4096, which a task with a few input
+files and the model's thinking can fill before it answers) and Qwen's sampling
+settings for thinking and coding. Build it on the Ollama server from the Modelfile
+in the repo:
+
+```
+ollama pull qwen3.6:35b-a3b
+ollama create qwen3.6:35b-a3b_think-code -f setup/model_files/qwen3/qwen-3x6_35b_a3b/qwen-3x6_35b_a3b-think-code
+```
+
+It shares the base model's weights, so it adds no disk space; the larger context
+adds about 0.7 GB of memory when it is loaded. Any other model can be named with
+`ollama.default_model` or chosen at runtime with `use-model`.
 - `arp-scan` (optional, only for the `arp-scan` helper in the launcher script)
 
 Runtime dependencies are pinned in `requirements.txt` (`ollama`, `httpx`,
@@ -69,7 +84,7 @@ Starting the harness prints the command table and drops you at a prompt showing
 the active model:
 
 ```
-qwen3.6:35b-a3b >
+qwen3.6:35b-a3b_think-code >
 ```
 
 Only the command name is case-blind; the rest of the line reaches the command
