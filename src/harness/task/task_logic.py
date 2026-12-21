@@ -63,14 +63,18 @@ async def load_system_prompt_for_task_from_disk(console, tasks_root_folder_path:
     return task_system_prompt_text
 
 
+# Folders whose contents are never input, skipped silently at any depth, by exact name (W18, N6).
+SKIPPED_FOLDERS: frozenset[str] = frozenset({".git", "__pycache__"})
+
+
 def input_file_paths(files_folder: Path) -> list[Path]:
-    """Every regular file under `files_folder`, dotfiles included, nothing inside a `.git` folder, sorted (W18)."""
+    """Every regular file under `files_folder`, dotfiles included, nothing inside a skipped folder, sorted (W18)."""
     if not files_folder.is_dir():
         return []
     paths = [
         path
         for path in files_folder.rglob("*")
-        if path.is_file() and ".git" not in path.relative_to(files_folder).parts
+        if path.is_file() and SKIPPED_FOLDERS.isdisjoint(path.relative_to(files_folder).parts)
     ]
     return sorted(paths, key=lambda path: path.relative_to(files_folder).as_posix())
 
