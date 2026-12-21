@@ -63,7 +63,7 @@ async def test_use_model_refuses_when_the_server_is_unreachable(console) -> None
     command, switched = use_model(console, FakeAsyncClient(unreachable=True))
     assert await execute_harness_command(console, "cur", command, "foo") is False
     assert switched == []
-    assert "error connecting to ollama server" in console.text()
+    assert "error: cannot reach ollama at localhost:11434" in console.text()
 
 
 async def test_use_model_needs_one_name(console) -> None:
