@@ -1,5 +1,7 @@
 # Workplan: setting `num_ctx` and `think` from config
 
+**Status: finished 2026-12-21.** R0 #22, R1 #23, R2 #24, R3 #25 (the live check below).
+
 The harness sends every chat request with Ollama's defaults, so the context size and
 thinking can only be changed by building a model variant with a Modelfile (as #19 did
 for `qwen3.6:35b-a3b_think-code`). This plan lets the config set them per request:
@@ -343,3 +345,26 @@ Record the transcript in the PR. Before starting: 65/65 W and `free -g`.
 | mistakes caught early | K5; R1 (load), R2 (model) |
 | what a run used | K7; R2 |
 | server behaviour assumed by the plan | R0 |
+
+## R3 result (2026-12-21, jebel)
+
+Run against jebel with a local config (`qwen3.6:35b-a3b` as default model, with
+`{"num_ctx": 32768, "think": false}` in its entry; scratch `system`/`user`
+folders). Power limits read 65/65 W; 29 GB was available before and 7 GB after
+(23 GB used once loaded); no swap.
+
+| Step | Seen |
+| --- | --- |
+| startup | `settings for qwen3.6:35b-a3b: num_ctx 32768, think false (config)` |
+| `? Reply with one word: hello` | `hello`, no thinking shown; first load |
+| `ps` | context 32768 on the **base** model (the Modelfile default would be 4096) |
+| `! r3-short r3`, task `settings.json` `{"num_ctx": 16384, "think": true}` | line `... num_ctx 16384, think true (config, then r3-short's settings.json)`; note `loaded with num_ctx 32768; this request asks for 16384, so the server reloads the model first`; thinking shown; "The capital of France is Paris." |
+| `! summarise-code yoke-r3` (the 39 files of `src/`) | line back to `(config)`; reload note 16384 → 32768; 21,642 prompt tokens in 437 s and 1,013 generated in 414 s, `done_reason` stop, no thinking, `output.md` written |
+| `ps` | context 32768 |
+| `stats.json` `request` | `{num_ctx 32768, think false}`, `{16384, true}`, `{32768, false}` for the three runs |
+| log headers | `think=false options={"num_ctx": 32768}`, `think=true options={"num_ctx": 16384}`, `think=false options={"num_ctx": 32768}` |
+| Ctrl-D (end of input) | exit 0 |
+
+No warnings were shown, as expected: 32768 and 16384 are within the model's maximum
+(262144), and it has the thinking capability.
+
