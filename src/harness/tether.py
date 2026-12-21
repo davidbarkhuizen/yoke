@@ -1,12 +1,10 @@
-import traceback
 from typing import Any, Callable
 
-import httpx
 from ollama import AsyncClient, ChatResponse, Message
 
 from harness import raw_log
 from harness.tool.tool_logic import call_tool
-from markdown.display import display_error, display_text_as_markdown
+from markdown.display import display_error
 from model.model import ChatRole, PromptStats, RawPromptRequest, RawPromptResponse, ToolResult
 
 
@@ -26,6 +24,28 @@ def new_message(
         core["tool_name"] = tool_name
 
     return core
+
+
+def _count(value: int | None) -> int:
+    return int(value) if value is not None else 0
+
+
+def _seconds(nanoseconds: int | None) -> float:
+    return nanoseconds / 1e9 if nanoseconds else 0.0
+
+
+def prompt_stats_from_chat_response(model: str, chat_response: ChatResponse) -> PromptStats:
+    """The stats of a request, from its final chunk. A field that is missing or None counts as 0."""
+    return PromptStats(
+        model=model,
+        done_reason=chat_response.get("done_reason", None),
+        total_duration_s=_seconds(chat_response.get("total_duration", None)),
+        load_duration_s=_seconds(chat_response.get("load_duration", None)),
+        prompt_eval_count=_count(chat_response.get("prompt_eval_count", None)),
+        prompt_eval_duration_s=_seconds(chat_response.get("prompt_eval_duration", None)),
+        eval_count=_count(chat_response.get("eval_count", None)),
+        eval_duration_s=_seconds(chat_response.get("eval_duration", None)),
+    )
 
 
 async def prompt(
@@ -109,41 +129,11 @@ async def prompt(
             if tool_calls is not None and len(tool_calls) > 0:
                 rsp_tool_calls.extend(tool_calls)
 
-            def safe_get(d: ChatResponse, key: str) -> float:
-                if key not in d.__dict__.keys():
-                    return 0
-
-                v = d.get(key, 0)
-
-                return v if v is not None else 0
-
-            def safe_divide(dividend: float | None, divisor: float) -> float:
-                if dividend is None:
-                    return 0
-                if dividend == 0:
-                    return 0
-                return dividend / divisor
-
-            done: bool = chat_response.get("done", False)
-            if done:
-                rsp_stats = PromptStats(
-                    model=model,
-                    done_reason=chat_response["done_reason"],
-                    total_duration_s=safe_divide(chat_response.get("total_duration", None), 1e9),
-                    load_duration_ms=safe_divide(chat_response.get("load_duration", 0), 1e6),
-                    prompt_eval_count=int(safe_get(chat_response, "prompt_eval_count")),
-                    prompt_eval_duration_s=safe_divide(chat_response.get("prompt_eval_duration", None), 1e9),
-                    eval_count=int(safe_get(chat_response, "eval_count")),
-                    eval_duration_s=safe_divide(chat_response.get("eval_duration", 0), 1e9),
-                )
-
-    except httpx.ConnectError as e:
-        failure = e
-        error: str = "error connecting to ollama server"
-        display_text_as_markdown(console, f"**{error}**")
-        return new_raw_prompt_response(failure_error=error, failure_stacktrace=traceback.format_exc())
+            if chat_response.get("done", False):
+                rsp_stats = prompt_stats_from_chat_response(model, chat_response)
 
     except BaseException as e:
+        # Connection and server errors go on to the one handler, execute_harness_command.
         failure = e
         raise
 

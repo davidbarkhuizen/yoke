@@ -81,7 +81,7 @@ class PromptStats:
     model: str
     done_reason: str | None
     total_duration_s: float
-    load_duration_ms: float
+    load_duration_s: float
     prompt_eval_count: int
     prompt_eval_duration_s: float
     eval_count: int
@@ -89,7 +89,7 @@ class PromptStats:
 
     @property
     def tokens_in_per_second(self):
-        return (self.prompt_eval_count / self.prompt_eval_duration_s) if self.prompt_eval_duration_s != 0 else 9
+        return (self.prompt_eval_count / self.prompt_eval_duration_s) if self.prompt_eval_duration_s != 0 else 0
 
     @property
     def tokens_out_per_second(self):
