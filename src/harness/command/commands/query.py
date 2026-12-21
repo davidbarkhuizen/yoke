@@ -1,5 +1,6 @@
 from pathlib import Path
 
+from config import settings_for
 from harness.command.abstract import AbstractHarnessCommand
 from harness.run_folder import save_run
 from harness.tether import prompt_and_handle_tool_calls
@@ -24,7 +25,9 @@ class QueryCommand(AbstractHarnessCommand):
 
         available_tools: list[Tool] = [tool for tool in load_tools()]
 
-        rq = RawPromptRequest(system_prompt="", user_prompts=[text], tools=available_tools)
+        rq = RawPromptRequest(
+            system_prompt="", user_prompts=[text], tools=available_tools, settings=settings_for(self.config, model)
+        )
         rsp = await prompt_and_handle_tool_calls(
             self.console, self.client, model, rq, self.config.harness.max_tool_rounds
         )

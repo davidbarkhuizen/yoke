@@ -4,6 +4,8 @@ from typing import Any, Callable
 
 from ollama import Message
 
+from request_settings import RequestSettings
+
 
 class ChatRole(Enum):
     USER = "user"
@@ -64,6 +66,7 @@ class RawPromptRequest:
     user_prompts: list[str]
     tools: list[Tool]
     message_history: list[dict[str, Any]] = field(default_factory=lambda: list())
+    settings: RequestSettings = field(default_factory=RequestSettings)
 
 
 @dataclass

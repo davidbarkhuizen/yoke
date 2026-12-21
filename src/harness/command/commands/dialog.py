@@ -1,6 +1,7 @@
 from pathlib import Path
 from typing import Any
 
+from config import settings_for
 from harness.command.abstract import AbstractHarnessCommand
 from harness.interrupt import CANCELLED, read_line, run_interruptible
 from harness.run_folder import save_run
@@ -18,7 +19,13 @@ class DialogCommand(AbstractHarnessCommand):
     async def _turn(
         self, model: str, utterance: str, tools: list[Tool], history: list[dict[str, Any]]
     ) -> RawPromptResponse:
-        rq = RawPromptRequest(system_prompt="", user_prompts=[utterance], tools=tools, message_history=history)
+        rq = RawPromptRequest(
+            system_prompt="",
+            user_prompts=[utterance],
+            tools=tools,
+            message_history=history,
+            settings=settings_for(self.config, model),
+        )
         rsp = await prompt_and_handle_tool_calls(
             self.console, self.client, model, rq, self.config.harness.max_tool_rounds
         )
