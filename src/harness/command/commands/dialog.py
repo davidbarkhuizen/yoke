@@ -6,6 +6,7 @@ from harness.interrupt import CANCELLED, read_line, run_interruptible
 from harness.run_folder import save_run
 from harness.tether import prompt_and_handle_tool_calls
 from harness.tool.tool_registry import load_tools
+from markdown.display import display_plain
 from model.model import RawPromptRequest, RawPromptResponse, Tool, ToolTag
 
 
@@ -57,7 +58,7 @@ class DialogCommand(AbstractHarnessCommand):
             rsp = await run_interruptible(self._turn(model, utterance, tools, message_history))
             if rsp is CANCELLED:
                 # The turn is dropped; the history stays as it was before it.
-                self.console.print("cancelled", markup=False, highlight=False)
+                display_plain(self.console, "cancelled")
                 continue
 
             message_history.clear()

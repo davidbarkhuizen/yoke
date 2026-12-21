@@ -4,7 +4,7 @@ from ollama import AsyncClient, ChatResponse, Message
 
 from harness import raw_log
 from harness.tool.tool_logic import call_tool
-from markdown.display import display_error
+from markdown.display import RESPONSE_RULE, display_error, rule
 from model.model import ChatRole, PromptStats, RawPromptRequest, RawPromptResponse, ToolResult
 
 
@@ -121,7 +121,7 @@ async def prompt(
             if content is not None and content != "":
                 if len(rsp_content_text) == 0:
                     print()
-                    print("-" * 80)
+                    print(rule(RESPONSE_RULE))
                 rsp_content_text += content
                 print(content, end="", flush=True)
 
@@ -142,7 +142,7 @@ async def prompt(
 
     if len(rsp_content_text) != 0:
         print()
-        print("-" * 80)
+        print(rule(RESPONSE_RULE))
 
     if rsp_stats:
         print(

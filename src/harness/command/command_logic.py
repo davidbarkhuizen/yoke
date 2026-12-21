@@ -6,7 +6,7 @@ from ollama import ResponseError
 
 from harness.command.abstract import AbstractHarnessCommand
 from harness.interrupt import uncancel_current_task
-from markdown.display import display_error, display_text_as_markdown
+from markdown.display import COMMAND_RULE, display_error, display_plain, display_rule
 
 
 async def execute_harness_command(console, model: str, command: AbstractHarnessCommand, args_text: str) -> bool:
@@ -29,12 +29,11 @@ async def execute_harness_command(console, model: str, command: AbstractHarnessC
         display_error(console, f"ollama: {e.error} (status {e.status_code})")
     except (KeyboardInterrupt, asyncio.CancelledError):
         uncancel_current_task()
-        console.print("cancelled", markup=False, highlight=False)
+        display_plain(console, "cancelled")
     except Exception as e:
-        stack_trace: str = "\n".join(traceback.format_exception(e))
-        error_message: str = f"error: unhandled exception during harness command execution - {e} - {stack_trace}"
-        display_text_as_markdown(console, error_message)
+        display_plain(console, "".join(traceback.format_exception(e)))
+        display_error(console, f"{command.command} failed: {type(e).__name__}: {e}")
 
-    display_text_as_markdown(console, "=" * 80)
+    display_rule(console, COMMAND_RULE)
 
     return succeeded

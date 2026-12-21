@@ -8,7 +8,7 @@ from types import FunctionType
 from ollama import Message
 
 from common.file_utils import safe_child_path, write_text_file_async
-from markdown.display import display_error, display_text_as_markdown
+from markdown.display import display_error, display_plain, display_text_as_markdown
 from markdown.parse import extract_embedded_text_files_from_markdown
 from model.model import ExtractedTextFile, RawPromptResponse
 
@@ -52,17 +52,17 @@ async def write_extracted_files(console, files: list[ExtractedTextFile], files_f
     for text_file in files:
         target: Path | None = safe_child_path(files_folder_path, text_file.path)
         if target is None:
-            console.print(f"refused: {text_file.path} (outside files/)", markup=False, highlight=False)
+            display_plain(console, f"refused: {text_file.path} (outside files/)")
             not_written.append(text_file.path)
             continue
         try:
             await write_text_file_async(target, text_file.text)
         except OSError as e:
-            console.print(f"failed: {text_file.path}: {e}", markup=False, highlight=False)
+            display_plain(console, f"failed: {text_file.path}: {e}")
             not_written.append(text_file.path)
             continue
         if not text_file.terminated:
-            console.print(f"unterminated: {text_file.path}", markup=False, highlight=False)
+            display_plain(console, f"unterminated: {text_file.path}")
     return not_written
 
 
@@ -73,7 +73,7 @@ async def save_run(console, rsp: RawPromptResponse, root: Path, now: datetime | 
     """
 
     folder_path: Path = new_run_folder(root, now)
-    console.print(f"run saved to {folder_path}", markup=False, highlight=False)
+    display_plain(console, f"run saved to {folder_path}")
 
     try:
         if rsp.thinking:

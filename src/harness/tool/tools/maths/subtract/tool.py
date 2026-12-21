@@ -6,11 +6,11 @@ async def subtract(minuend: float, subtrahend: float) -> str:
     return the difference between two real numbers (floats)
 
     Args:
-        x: minuend
-        y: subtrahend
+        minuend: the number to subtract from
+        subtrahend: the number to subtract
 
     Returns:
-        The difference as a float
+        The difference, as a string
     """
 
     return str(minuend - subtrahend)

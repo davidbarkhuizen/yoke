@@ -1,3 +1,4 @@
+import json
 from urllib.parse import urlencode
 
 import httpx
@@ -27,11 +28,7 @@ async def search_duckduckgo(query):
 
     p = {"q": query, "format": "json"}
     url: str = f"https://api.duckduckgo.com/?{urlencode(p)}"
-    print(url)
-    response_json: dict = await http_get_json(url)
-    print(response_json)
-
-    return response_json
+    return await http_get_json(url)
 
 
 async def search_internet(query: str) -> str:
@@ -42,13 +39,12 @@ async def search_internet(query: str) -> str:
         query: the search query
 
     Returns:
-        A string containing the search result
+        The search result, as a JSON string
     """
 
-    # raise NotImplementedError(query)
     response: dict = await search_duckduckgo(query)
 
-    return str(response)
+    return json.dumps(response)
 
 
 def new_tool() -> Tool:

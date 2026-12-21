@@ -4,6 +4,12 @@ from markdown.model import DEFAULT_LANGUAGE_MARKER, FileExtensionsForLanguageMar
 from model.model import TextFile
 
 
+def markdown_table_cell(value: object) -> str:
+    """A value as the text of one table cell: `|` escaped, newlines turned into spaces (finding 14)."""
+    text: str = "" if value is None else value if isinstance(value, str) else str(value)
+    return text.replace("\r\n", " ").replace("\n", " ").replace("\r", " ").replace("|", "\\|")
+
+
 def dict_list_to_markdown_table(dict_list, alignment="center", column_order: list[str] | None = None) -> str:
     """
     Convert a list of dictionaries to a markdown table string.
@@ -52,7 +58,7 @@ def dict_list_to_markdown_table(dict_list, alignment="center", column_order: lis
     key_order = column_order + [k for k in sorted_keys if k not in column_order] if column_order else sorted_keys
 
     # Build header row
-    header_row = "| " + " | ".join(key_order) + " |"
+    header_row = "| " + " | ".join(markdown_table_cell(key) for key in key_order) + " |"
 
     # Build separator row with alignment
     separator_parts = []
@@ -70,15 +76,7 @@ def dict_list_to_markdown_table(dict_list, alignment="center", column_order: lis
     # Build data rows
     data_rows = []
     for d in dict_list:
-        row_parts = []
-        for key in key_order:
-            value = d.get(key)
-            if value is None:
-                row_parts.append("")
-            elif isinstance(value, str):
-                row_parts.append(value)
-            else:
-                row_parts.append(str(value))
+        row_parts = [markdown_table_cell(d.get(key)) for key in key_order]
         data_rows.append("| " + " | ".join(row_parts) + " |")
 
     # Combine all parts
