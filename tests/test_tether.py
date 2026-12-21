@@ -120,3 +120,87 @@ async def test_no_closing_rule_without_content(console, capsys) -> None:
     assert rule(RESPONSE_RULE) not in capsys.readouterr().out
     await prompt(console, client, M, rq)
     assert capsys.readouterr().out.count(rule(RESPONSE_RULE)) == 2
+
+
+# -- U2: the thinking rule and line ends (small-fixes workplan, N4) ---------------------
+
+import asyncio  # noqa: E402
+
+import httpx  # noqa: E402
+import pytest  # noqa: E402
+
+from fakes import Wait, chunk, done  # noqa: E402
+from markdown.display import THINKING_RULE  # noqa: E402
+
+THINK = rule(THINKING_RULE)
+RESP = rule(RESPONSE_RULE)
+
+
+async def test_thinking_then_an_answer(console, capsys) -> None:
+    client = FakeAsyncClient(streams=[reply(M, thinking="pondering", content="answer")])
+    await prompt(console, client, M, request(tools=[]))
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[:5] == [THINK, "pondering", RESP, "answer", RESP]
+    assert lines[5].startswith("10 prompt tokens") and lines[6].startswith("20 tokens generated")
+
+
+async def test_an_answer_without_thinking_has_no_thinking_rule_and_no_blank_line(console, capsys) -> None:
+    client = FakeAsyncClient(streams=[reply(M, content="answer")])
+    await prompt(console, client, M, request(tools=[]))
+    out = capsys.readouterr().out
+    assert THINK not in out
+    assert out.splitlines()[:3] == [RESP, "answer", RESP]
+
+
+async def test_thinking_then_tool_calls_ends_the_line_before_the_stats(console, capsys) -> None:
+    client = FakeAsyncClient(streams=[reply(M, thinking="let me call echo", tool_calls=[tool_call("echo", {"text": "x"})])])
+    await prompt(console, client, M, request())
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[:2] == [THINK, "let me call echo"]
+    assert lines[2].startswith("10 prompt tokens")
+
+
+async def test_thinking_cut_off_by_length_ends_the_line(console, capsys) -> None:
+    client = FakeAsyncClient(streams=[[chunk(M, thinking="still thinking"), done(M, done_reason="length")]])
+    await prompt(console, client, M, request(tools=[]))
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[:3][1] == "still thinking"
+    assert lines[2].startswith("10 prompt tokens")
+
+
+async def test_thinking_ending_in_a_newline_gets_no_blank_line(console, capsys) -> None:
+    client = FakeAsyncClient(streams=[[chunk(M, thinking="done thinking\n"), done(M)]])
+    await prompt(console, client, M, request(tools=[]))
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[1] == "done thinking" and lines[2].startswith("10 prompt tokens")
+
+
+async def test_a_stream_failing_mid_thinking_leaves_the_line_ended(console, capsys) -> None:
+    client = FakeAsyncClient(streams=[[chunk(M, thinking="half a thou"), httpx.ReadTimeout("slow")]])
+    with pytest.raises(httpx.ReadTimeout):
+        await prompt(console, client, M, request(tools=[]))
+    out = capsys.readouterr().out
+    assert out.endswith("half a thou\n")
+
+
+async def test_a_stream_cancelled_mid_thinking_leaves_the_line_ended(console, capsys) -> None:
+    client = FakeAsyncClient(streams=[[chunk(M, thinking="half a thou"), Wait(10)]])
+    task = asyncio.create_task(prompt(console, client, M, request(tools=[])))
+    await asyncio.sleep(0.05)
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    assert capsys.readouterr().out.endswith("half a thou\n")
+
+
+async def test_each_tool_round_gets_its_own_thinking_rule(console, capsys) -> None:
+    client = FakeAsyncClient(
+        streams=[
+            reply(M, thinking="first", tool_calls=[tool_call("echo", {"text": "x"})]),
+            reply(M, thinking="second", content="ok"),
+        ]
+    )
+    await prompt_and_handle_tool_calls(console, client, M, request(), max_tool_rounds=3)
+    out = capsys.readouterr().out
+    assert out.count(THINK) == 2
+    assert all(line.startswith(("10 prompt", "20 tokens")) for line in out.splitlines() if "per second" in line)

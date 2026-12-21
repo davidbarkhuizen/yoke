@@ -214,6 +214,11 @@ tasks. `dialog` additionally carries a message history across turns.
 
 ## Output
 
+On screen, a reply streams as it arrives. The model's thinking, if any, comes
+first, under a `~~~~` rule. The answer follows between two `----` rules, and then
+the token counts. Each of these starts on a line of its own, however the stream
+ends (a tool call, a cut-off, an error or Ctrl-C).
+
 Each run folder may contain:
 
 | File | Contents |
