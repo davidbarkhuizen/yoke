@@ -101,7 +101,7 @@ async def test_capped_dialog_turn_leaves_a_valid_history_for_the_next_turn(conso
     lines = iter(["first", "second", "!exit"])
     monkeypatch.setattr(builtins, "input", lambda prompt="": next(lines))
 
-    assert await DialogCommand(config, client, console).execute(M, []) is True  # type: ignore[arg-type]
+    assert await DialogCommand(config, client, console).execute(M, "") is True  # type: ignore[arg-type]
 
     chats = client.chat_requests()
     second_turn = chats[-1]

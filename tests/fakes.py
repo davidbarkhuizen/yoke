@@ -11,6 +11,7 @@ the pin in requirements.txt moves):
 
 from __future__ import annotations
 
+import asyncio
 import copy
 from collections import deque
 from collections.abc import AsyncIterator, Iterable, Mapping, Sequence
@@ -21,8 +22,16 @@ import httpx
 from ollama import ChatResponse, ListResponse, Message, ProcessResponse
 from ollama._types import ModelDetails
 
-# One step of a scripted stream: a chunk to yield, or an exception to raise there.
-StreamStep = ChatResponse | BaseException
+
+@dataclass(frozen=True)
+class Wait:
+    """A stream step that pauses, as a slow model does."""
+
+    seconds: float
+
+
+# One step of a scripted stream: a chunk to yield, an exception to raise there, or a pause.
+StreamStep = ChatResponse | BaseException | Wait
 
 
 def chunk(
@@ -186,6 +195,9 @@ class FakeAsyncClient:
             for step in steps:
                 if isinstance(step, BaseException):
                     raise step
+                if isinstance(step, Wait):
+                    await asyncio.sleep(step.seconds)
+                    continue
                 yield step
 
         return generate()

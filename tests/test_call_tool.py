@@ -25,30 +25,30 @@ def command(console) -> CallToolCommand:
 
 
 async def test_tool_without_arguments_succeeds(command) -> None:
-    assert await command.execute("m", ["get_current_date_time"]) is True
+    assert await command.execute("m", "get_current_date_time") is True
 
 
 async def test_failing_tool_returns_false(command) -> None:
-    assert await command.execute("m", ["divide", '{"dividend":', "1,", '"divisor":', "0}"]) is False
+    assert await command.execute("m", 'divide {"dividend": 1, "divisor": 0}') is False
 
 
 async def test_invalid_json_prints_usage(command, console) -> None:
-    assert await command.execute("m", ["x", "{not", "json}"]) is False
+    assert await command.execute("m", "x {not json}") is False
     assert "usage: call-tool" in console.text()
 
 
 async def test_non_object_json_prints_usage(command, console) -> None:
-    assert await command.execute("m", ["divide", "[1, 2]"]) is False
+    assert await command.execute("m", "divide [1, 2]") is False
     assert "usage: call-tool" in console.text()
 
 
 async def test_no_tool_name_prints_usage(command, console) -> None:
-    assert await command.execute("m", []) is False
+    assert await command.execute("m", "") is False
     assert "usage: call-tool" in console.text()
 
 
 async def test_json_true_reaches_the_tool_as_true(command, monkeypatch) -> None:
     received.clear()
     monkeypatch.setattr(call_tool_module, "load_tools", lambda: [Tool(flagged, [])])
-    assert await command.execute("m", ["flagged", '{"flag":', "true}"]) is True
+    assert await command.execute("m", 'flagged {"flag": true}') is True
     assert received == [True]

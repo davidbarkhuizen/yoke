@@ -10,7 +10,9 @@ class PSCommand(AbstractHarnessCommand):
     def command(self) -> str:
         return "ps"
 
-    async def execute(self, model: str, args: list[str]) -> bool:
+    async def execute(self, model: str, args_text: str) -> bool:
+        if args_text.strip():
+            return self.usage_error("takes no arguments")
 
         response: ProcessResponse = await self.client._request(ProcessResponse, "GET", "/api/ps")
 

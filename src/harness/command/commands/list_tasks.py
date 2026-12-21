@@ -11,7 +11,9 @@ class ListTasksCommand(AbstractHarnessCommand):
     def command(self) -> str:
         return "list-tasks"
 
-    async def execute(self, model: str, args: list[str]) -> bool:
+    async def execute(self, model: str, args_text: str) -> bool:
+        if args_text.strip():
+            return self.usage_error("takes no arguments")
 
         root_task_specs_folder_path: Path = Path(self.config.folders.system) / "task"
 

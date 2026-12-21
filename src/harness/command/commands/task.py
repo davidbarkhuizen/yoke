@@ -1,6 +1,5 @@
-from harness.command.abstract import AbstractHarnessCommand
+from harness.command.abstract import AbstractHarnessCommand, split_args
 from harness.task.task_logic import execute_task
-from markdown.display import display_text_as_markdown
 from model.model import RawPromptResponse
 
 
@@ -10,22 +9,17 @@ class TaskCommand(AbstractHarnessCommand):
         return "!"
 
     @property
-    def name(self) -> str:
-        return "task"
-
-    @property
     def usage(self) -> str:
         return f"{self.command} [task-name] [user-specification]"
 
-    async def execute(self, model: str, args: list[str]) -> bool:
+    async def execute(self, model: str, args_text: str) -> bool:
 
+        args: list[str] = split_args(args_text)
         if len(args) == 0:
-            display_text_as_markdown(self.console, f"error, no task specified. usage is: {self.usage}")
-            return False
+            return self.usage_error("no task named")
 
         if len(args) == 1:
-            display_text_as_markdown(self.console, f"error: **no user specification for task**. usage is: {self.usage}")
-            return False
+            return self.usage_error("no user specification for the task")
 
         task: str = args[0]
         user_specification_name: str = args[1]

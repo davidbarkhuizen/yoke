@@ -10,7 +10,10 @@ class ListModelsCommand(AbstractHarnessCommand):
     def command(self) -> str:
         return "list-models"
 
-    async def execute(self, model: str, args: list[str]) -> bool:
+    async def execute(self, model: str, args_text: str) -> bool:
+        if args_text.strip():
+            return self.usage_error("takes no arguments")
+
         response: ListResponse = await self.client.list()
 
         FIELDS_TO_EXCLUDE = ["modified_at", "parent_model", "families", "digest"]
