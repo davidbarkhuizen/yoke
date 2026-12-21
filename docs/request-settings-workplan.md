@@ -7,7 +7,7 @@ the unbuilt part of objective 1 in [`SPECIFICATION.md`](SPECIFICATION.md) ("set
 additional arguments, e.g. think, from config"), which the code-review workplan
 recorded rather than built (its W14).
 
-Decisions are numbered **K1–K9**, stages **R0–R3**, and open questions **Q1–Q2**,
+Decisions are numbered **K1–K10**, stages **R0–R3**, and open questions **Q1–Q2**,
 so they don't clash with the code-review workplan's W, S and O numbers.
 
 ## What was checked while writing this plan
@@ -64,7 +64,7 @@ stage starts.
   - Pros: tasks could get a larger context than queries.
   - Cons: Ollama reloads a model when `num_ctx` changes (to be confirmed in R0), about
     2 minutes on jebel, so alternating commands would reload it each time. Per-task
-    overrides can come later on top of K1 (see Q2).
+    settings are added on top of K1 instead (K10, Q2).
 
 ### K2. Typed fields for `num_ctx` and `think`, plus a pass-through `options`
 
@@ -99,7 +99,7 @@ stage starts.
 - Alternative: **ship the 32k context in `yoke.config.json` and go back to the base
   model.**
   - Pros: the setting lives in the repo, not only in a model on the server.
-  - Cons: undoes the owner's choice in #19 without being asked; see Q1.
+  - Cons: undoes the owner's choice in #19 (and Q1 keeps the variant).
 
 ### K4. Precedence: request over Modelfile over server default
 
@@ -182,15 +182,46 @@ stage starts.
   - Pros: no new path.
   - Cons: none.
 
+### K10. A task can carry its own settings
+
+- **Chosen:**
+  - a task template may hold `system/task/<task>/settings.json`, with the same
+    fields as a K1 entry (`num_ctx`, `think`, `options`)
+  - for a task run, the settings are merged field by field, later winning: `"*"`,
+    then the model's entry, then the task's file
+  - the file is checked at load like the config (K5's load checks). A bad file stops
+    that task with one `error:` line, not the harness.
+  - K5's model checks apply to the merged result, and K7 records the merged
+    settings, naming the task file in the startup-style line when it changed
+    something (e.g. `... think true (task write-code)`)
+  - if the task's `num_ctx` differs from what the model is loaded with, the harness
+    says that the model will reload before the request goes out (R0 confirms that it
+    does)
+  - Pros: a task's needs (a long context for code, thinking for bug-finding) travel
+    with its prompt in the repo; the K1 config still bounds each model; queries and
+    dialogs are unaffected.
+  - Cons: a task's `num_ctx` is model-independent, so it can exceed a smaller
+    model's memory or maximum (K5 warns); a task that changes `num_ctx` costs a
+    reload, about 2 minutes on jebel.
+- Alternative: **a `tasks` section in the config, keyed by task name.**
+  - Pros: every setting in one file; a local `--config` can override per machine.
+  - Cons: the settings live apart from the prompt that needs them, and a task
+    shared through the repo loses them.
+- Alternative: **settings in the user specification folder** (`user/task/<spec>/`).
+  - Pros: per job, not per template.
+  - Cons: `user/` is mostly local and gitignored output; the same template would
+    behave differently per spec for reasons the template doesn't show. It can be
+    added as a later layer if wanted.
+
 ## Open questions
 
 - **Q1. Should the default model stay the Modelfile variant
   (`qwen3.6:35b-a3b_think-code`, #19), or go back to the base model with
-  `num_ctx` set in the shipped config?** Default if unanswered: keep the variant
-  (K3).
-- **Q2. Are per-task settings wanted** (e.g. a task folder holding its own
-  `num_ctx` or `think`)? Default if unanswered: not in this plan; K1 leaves room for
-  it.
+  `num_ctx` set in the shipped config?** **Answered 2026-12-21: keep the 32k
+  variant as the default.** K3 stands: the shipped config sets nothing, and the
+  variant's Modelfile supplies the 32k context.
+- **Q2. Are per-task settings wanted?** **Answered 2026-12-21: yes.** Decision K10;
+  built in R1 and R2.
 
 ## Stages
 
@@ -222,6 +253,9 @@ doesn't is revised before R1.
   `think` and `options`; tool rounds and the capped final request reuse them.
 - `tests/fakes.py`: `Request` records `think` and `options` (they are swallowed by
   `**_` today).
+- Task settings (K10): `load_task_settings(system_root, task)` reads
+  `system/task/<task>/settings.json` if present, with the same checks;
+  `execute_task` merges it over `settings_for(config, model)`.
 - Shipped `yoke.config.json` gains `"models": {"*": {}}`; the equality test keeps it
   in step.
 
@@ -232,20 +266,30 @@ Tests:
 - every tool round and the capped final request carry the same settings
 - invalid `num_ctx`, `think` or a duplicated key exits 2 with one line
 - with `think: false` and no thinking chunks, there is no `thinking.md` (K9)
+- task settings (K10):
+  - a task's `settings.json` overrides the model's entry field by field, and a
+    field it leaves out keeps the model's value
+  - a task without the file sends the model's settings
+  - a bad task file stops that task with one `error:` line, and the harness goes on
+  - `?` and `dialog` never read task files
 
 ### R2: checks against the model, visibility, docs
 
 - K5's `show()` check on first use, with warnings.
 - K7: the startup / `use-model` line, `stats.json`'s `request` object, and the
-  raw-log header.
-- README: the `models` section, precedence (K4), the reload cost of changing
-  `num_ctx`, and memory per token for the default model.
+  raw-log header; for a task, the line names the task file when it changed
+  something, and says when a different `num_ctx` will reload the model (K10).
+- README: the `models` section, task `settings.json` files and the merge order
+  (K10), precedence over the Modelfile (K4), the reload cost of changing `num_ctx`,
+  and memory per token for the default model.
 
 Tests:
 - `num_ctx` above the model's maximum warns once per model and still sends
 - `think` on a model without `thinking` warns
 - `stats.json` and the log header record the settings
 - the startup line says `(config)` or `(server defaults)`
+- a task whose `num_ctx` differs from the loaded context says the model will reload
+  (`ps` faked)
 
 The fake client gains `show()`.
 
@@ -256,6 +300,8 @@ With a local config:
 - `? hi` with `think: true`
 - the `summarise-code` task with `num_ctx` set for the base model
   `qwen3.6:35b-a3b`; it should answer as the 32k variant did
+- a task with its own `settings.json` (e.g. `think: false`): the run records the
+  task's settings
 - `ps` shows the context
 - `stats.json` and the log record the settings
 
@@ -268,7 +314,8 @@ Record the transcript in the PR. Before starting: 65/65 W and `free -g`.
 | `num_ctx` from config | K1, K2, K6; R1 |
 | `think` from config | K1, K2, K6, K9; R1 |
 | other options (`temperature`, `min_p`, ...) | K2; R1 |
-| behaviour unchanged by default | K3; R1 (shipped config) |
+| behaviour unchanged by default | K3, Q1; R1 (shipped config) |
+| per-task settings | K10, Q2; R1 (merge), R2 (visibility, reload notice) |
 | mistakes caught early | K5; R1 (load), R2 (model) |
 | what a run used | K7; R2 |
 | server behaviour assumed by the plan | R0 |
