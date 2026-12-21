@@ -26,11 +26,26 @@ so they don't clash with the code-review workplan's W, S and O numbers.
   `false, true` and thinks by default. Loaded at 4096 it uses 22 GB, at 32768 23 GB;
   the KV cache costs about 20 KB per token (10 full-attention layers, 2 KV heads of
   256), so 128k would add about 2.7 GB. A load takes about 2 minutes.
-- Not yet checked; these are R0's job:
-  - does a request's `num_ctx` override the Modelfile's?
-  - does a change of `num_ctx` reload the model?
-  - what does the server do with `think: "high"` on a model whose levels are only
-    `false, true`, with `think: false`, and with an option it doesn't know?
+- **R0, checked on jebel on 2026-12-21** (Ollama 0.40.25, `qwen3.6:35b-a3b` and its
+  32k variant; `tools/probe_request_settings.py`):
+
+  | Probe | Result |
+  | --- | --- |
+  | request `num_ctx` 8192 on the variant (Modelfile 32768) | **the request wins**: `ollama ps` shows 8192 |
+  | a different `num_ctx` from the loaded one | **the model reloads**: 60 s; server log `reloading model reason="runner options changed"` |
+  | the same `num_ctx` again | no reload, 0.7 s |
+  | `think` omitted, `true`, `"high"` | thinking on (about 550 characters before "ok", about 32 s); `"high"` is accepted on a model whose levels are `false, true` |
+  | `think: false` | no thinking, 1.0 s |
+  | `min_p` in `options` | accepted |
+  | an unknown option | **accepted silently**: HTTP 200, only a server-log warning `invalid option provided` |
+  | `num_ctx: "big"` | HTTP 500, `option "num_ctx" must be of type integer` (reaches the client as `ResponseError`) |
+
+  Also seen: a request for the base model was served by the already-loaded variant
+  with no reload, because the two share their weights and the `num_ctx` matched.
+
+  So K4 (precedence) and K9 (`think: false`) hold. A changed `num_ctx` costs a
+  reload, which K1 and K10 already assume. K2 changes: the server does not catch a
+  mistyped option name, so the harness checks option names itself (below).
 
 ## Decisions
 
@@ -82,10 +97,16 @@ stage starts.
 - Alternative: **only a free `options` map, and `think`.**
   - Pros: one mechanism.
   - Cons: `num_ctx` gets no type check or bound check (K5).
-- Alternative: **check `options` against `ollama.Options`.**
-  - Pros: typos caught at load.
-  - Cons: refuses `min_p`, which the server accepts (see "What was checked"). The
-    server's own reaction to unknown options is checked in R0 instead.
+- **Option names are checked at load, with a warning (revised after R0).** The
+  server ignores an unknown option silently, so a typo (`temprature`) would do
+  nothing unnoticed. A name that is neither a field of `ollama.Options` nor a known
+  server option missing from it (`min_p`, `draft_num_predict`; `ollama-python`
+  #829, unreleased, adds both) gets one warning line at load. It's a warning rather
+  than a refusal, so an option newer than the pinned client still goes through.
+- Alternative: **refuse names that aren't fields of `ollama.Options`.**
+  - Pros: typos stop at load.
+  - Cons: refuses `min_p`, which the server accepts, and every option newer than
+    the pinned client.
 
 ### K3. Unset means "not sent"
 
@@ -116,6 +137,7 @@ stage starts.
     - `num_ctx` a positive integer
     - `think` a bool or one of `"low"`, `"medium"`, `"high"`
     - `options` a JSON object with no key that duplicates a typed field
+    - an option name that isn't known gets a warning (K2)
   - the first time a model is used in a session (startup or `use-model`),
     `client.show(model)` is read once, and the harness:
     - warns if `num_ctx` exceeds the model's maximum context
