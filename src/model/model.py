@@ -33,8 +33,10 @@ class TextFile(ContextFile):
 
 
 @dataclass
-class BinaryFile(ContextFile):
-    pass
+class ExtractedTextFile(TextFile):
+    """A file extracted from a model's markdown; `terminated` is False when its block never closed."""
+
+    terminated: bool = True
 
 
 class ToolTag(Enum):

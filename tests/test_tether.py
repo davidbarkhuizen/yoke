@@ -1,7 +1,5 @@
 import builtins
 
-import pytest
-
 from config import HarnessConfig, YokeConfig
 from fakes import FakeAsyncClient, reply, tool_call
 from harness.command.commands.dialog import DialogCommand

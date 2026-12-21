@@ -4,12 +4,26 @@ from pathlib import Path
 import aiofiles
 
 
-async def file_is_binary(file_path: str, blocksize: int = 8192) -> bool:
+def safe_child_path(root: Path, relative: str) -> Path | None:
+    """The resolved path of `relative` under `root`, or None if it would land anywhere else.
 
+    Refused: an empty or absolute path, one containing a NUL, one that resolves outside
+    `root` (through `..` or a symlink), and one that resolves to `root` itself.
+    """
+    if relative == "" or "\x00" in relative or Path(relative).is_absolute():
+        return None
+
+    root_resolved: Path = root.resolve()
+    candidate: Path = (root / relative).resolve()
+    if candidate == root_resolved or not candidate.is_relative_to(root_resolved):
+        return None
+
+    return candidate
+
+
+async def read_binary_file_async(file_path: Path) -> bytes:
     async with aiofiles.open(file_path, mode="rb") as file:
-        chunk = await file.read(blocksize)
-
-    return b"\x00" in chunk
+        return await file.read()
 
 
 async def read_text_file_async(file_path: Path):
