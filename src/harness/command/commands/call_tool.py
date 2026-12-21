@@ -45,7 +45,7 @@ class CallToolCommand(AbstractHarnessCommand):
         tools: list[Tool] = load_tools()
         msg_tool_call = Message.ToolCall(function=Message.ToolCall.Function(name=tool_name, arguments=arguments))
 
+        # call_tool shows the result, or the error, itself.
         result: ToolResult = await call_tool(self.console, tools, msg_tool_call)
-        print(result.text)
 
         return not result.is_error

@@ -930,7 +930,7 @@ once and recorded in the PR.
 | 5 | unbounded tool-call loop | S1 | #11 | `test_tether.py::test_loop_stops_at_the_cap_with_consistent_history` |
 | 6 | condition always true | S1 | #11 | `test_tether.py::test_no_closing_rule_without_content` (added in S8) |
 | 7 | 9 instead of 0 | S5 | #15 | `test_stats.py::test_zero_prompt_eval_duration_gives_zero_tokens_per_second` |
-| 8 | `call-tool` problems | S1, S3 | #11, #13 | `test_call_tool.py`; `test_runloop.py::test_call_tool_json_keeps_inner_whitespace` |
+| 8 | `call-tool` problems | S1, S3 | #11, #13 | `test_call_tool.py` (the result or error shown once: S8); `test_runloop.py::test_call_tool_json_keeps_inner_whitespace` |
 | 9 | model writes files anywhere | S2 | #12 | `test_task_files.py::test_unsafe_paths_are_refused`, `::test_symlink_out_of_the_folder_is_refused`, `::test_refused_paths_write_nothing_outside` |
 | 10 | extracted files cut short | S2 | #12 | `test_markdown_files.py` (round trips, the review's counterexample, model-style nesting) |
 | 11 | extensionless input files skipped | S2 | #12 | `test_task_files.py::test_input_files` |
