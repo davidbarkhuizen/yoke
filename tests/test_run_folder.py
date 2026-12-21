@@ -103,7 +103,7 @@ async def test_every_tool_round_is_logged_under_its_own_header(workdir: Path, co
 
     entries = log_entries(workdir / "logs")
     assert len(entries) == 3
-    assert [e[0].split()[-2] for e in entries] == ["tool_round=0", "tool_round=1", "tool_round=2"]
+    assert [e[0].split()[3] for e in entries] == ["tool_round=0", "tool_round=1", "tool_round=2"]
     assert all(f"model={M}" in e[0] for e in entries)
     assert all(len(e) > 1 for e in entries)
     assert not (workdir / "log.log").exists()

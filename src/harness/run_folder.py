@@ -1,4 +1,5 @@
 import json
+from dataclasses import asdict
 import os
 import traceback
 from datetime import datetime
@@ -87,7 +88,8 @@ async def save_run(console, rsp: RawPromptResponse, root: Path, now: datetime | 
             await write_text_file_async(folder_path / "message_history.json", message_history_json_str)
 
         if rsp.stats:
-            stats_file_str: str = json.dumps(rsp.stats.__dict__, indent=4)
+            # What the request was sent with (K7); unset fields are null.
+            stats_file_str: str = json.dumps({**rsp.stats.__dict__, "request": asdict(rsp.settings)}, indent=4)
             await write_text_file_async(folder_path / "stats.json", stats_file_str)
 
     except Exception as e:

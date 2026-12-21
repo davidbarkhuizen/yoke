@@ -44,3 +44,13 @@ def raw_log_off():
     raw_log.configure(None)
     yield
     raw_log.configure(None)
+
+
+@pytest.fixture(autouse=True)
+def model_check_reset():
+    """What model_check has read and shown is module state: cleared around every test."""
+    from harness import model_check
+
+    model_check.reset()
+    yield
+    model_check.reset()

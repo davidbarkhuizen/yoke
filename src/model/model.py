@@ -100,3 +100,5 @@ class RawPromptResponse:
     failed: bool = field(default=False)
     failure_error: str = field(default="")
     failure_stacktrace: str = field(default="")
+    # The settings the request was sent with (request-settings workplan, K7).
+    settings: RequestSettings = field(default_factory=RequestSettings)

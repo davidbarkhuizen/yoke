@@ -138,8 +138,10 @@ stage starts.
     - `think` a bool or one of `"low"`, `"medium"`, `"high"`
     - `options` a JSON object with no key that duplicates a typed field
     - an option name that isn't known gets a warning (K2)
-  - the first time a model is used in a session (startup or `use-model`),
-    `client.show(model)` is read once, and the harness:
+  - before a request that sets `num_ctx` or turns `think` on, `client.show(model)`
+    is read (once per model per session; as built in R2, not at startup, so startup
+    makes no server calls and a task's own settings are checked too), and the
+    harness:
     - warns if `num_ctx` exceeds the model's maximum context
     - warns if `think` is set for a model without the `thinking` capability
 

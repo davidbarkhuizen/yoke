@@ -3,6 +3,7 @@ from typing import Any, Callable
 from ollama import AsyncClient, ChatResponse, Message
 
 from harness import raw_log
+from harness.model_check import check_request
 from harness.tool.tool_logic import call_tool
 from markdown.display import RESPONSE_RULE, display_error, rule
 from model.model import ChatRole, PromptStats, RawPromptRequest, RawPromptResponse, ToolResult
@@ -94,6 +95,7 @@ async def prompt(
             failed=True if failure_error is not None else False,
             failure_error=failure_error if failure_error is not None else "",
             failure_stacktrace=failure_stacktrace if failure_stacktrace is not None else "",
+            settings=rq.settings,
         )
 
     tools: list[Callable] = [tool.function for tool in rq.tools]
@@ -146,7 +148,7 @@ async def prompt(
         raise
 
     finally:
-        raw_log.write(model, tool_round, chat_responses, failure)
+        raw_log.write(model, tool_round, chat_responses, failure, rq.settings)
 
     if len(rsp_content_text) != 0:
         print()
@@ -181,6 +183,7 @@ async def prompt_and_handle_tool_calls(
     consistent (every tool call answered). That response is marked failed.
     """
 
+    await check_request(console, client, model, rq.settings)
     rsp: RawPromptResponse = await prompt(console, client, model, rq)
 
     rounds: int = 0

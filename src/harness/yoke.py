@@ -3,8 +3,9 @@ from collections.abc import Callable
 from ollama import AsyncClient
 from rich.console import Console
 
-from config import YokeConfig
+from config import YokeConfig, settings_for
 from harness.command.abstract import AbstractHarnessCommand
+from harness.model_check import settings_line
 from harness.command.command_logic import execute_harness_command
 from harness.command.commands.call_tool import CallToolCommand
 from harness.command.commands.dialog import DialogCommand
@@ -19,7 +20,7 @@ from harness.command.commands.use_model import UseModelCommand
 from harness import raw_log
 from harness.interrupt import read_line, run_interruptible
 from harness.tether import new_async_ollama_client
-from markdown.display import display_error, new_markdown_console
+from markdown.display import display_error, display_plain, new_markdown_console
 
 
 def parse_command_line(line: str) -> tuple[str, str] | None:
@@ -111,6 +112,7 @@ async def harness_llm(client: AsyncClient, config: YokeConfig):
     if help_command is None:
         raise ValueError("cannot locate help command")
     await execute_harness_command(_console, _model, help_command, "")
+    display_plain(_console, settings_line(_model, settings_for(config, _model)))
 
     await runloop(_console, get_model, match_harness_command)
 
