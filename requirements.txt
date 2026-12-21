@@ -1,7 +1,6 @@
-aiofiles
-dacite
-httpx
-ollama
-pydantic
-rich
-tabulate
+aiofiles==25.1.0
+dacite==1.9.3
+httpx==0.29.0
+ollama==0.6.5
+pydantic==2.14.4
+rich==15.0.0

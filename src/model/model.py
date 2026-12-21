@@ -1,9 +1,8 @@
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Callable
+from typing import Any, Callable
 
 from ollama import Message
-from typing_extensions import Any
 
 
 class ChatRole(Enum):

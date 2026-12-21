@@ -1,8 +1,8 @@
 import traceback
+from collections.abc import Callable
 
 from ollama import AsyncClient
 from rich.console import Console
-from typing_extensions import Callable
 
 from config import YokeConfig
 from harness.command.abstract import AbstractHarnessCommand
