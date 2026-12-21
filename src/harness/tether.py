@@ -5,7 +5,7 @@ from ollama import AsyncClient, ChatResponse, Message
 from harness import raw_log
 from harness.model_check import check_request
 from harness.tool.tool_logic import call_tool
-from markdown.display import RESPONSE_RULE, display_error, rule
+from markdown.display import RESPONSE_RULE, THINKING_RULE, display_error, rule
 from model.model import ChatRole, PromptStats, RawPromptRequest, RawPromptResponse, ToolResult
 
 
@@ -33,6 +33,34 @@ def _count(value: int | None) -> int:
 
 def _seconds(nanoseconds: int | None) -> float:
     return nanoseconds / 1e9 if nanoseconds else 0.0
+
+
+class StreamPrinter:
+    """Writes the stream to stdout and remembers whether the last line is still open (N4).
+
+    Everything printed after the stream (stats, rules, errors from the one handler)
+    then starts on a line of its own, however the stream ended.
+    """
+
+    def __init__(self) -> None:
+        self.at_line_start: bool = True
+
+    def write(self, text: str) -> None:
+        """Stream text as it comes, without ending the line."""
+        if text:
+            print(text, end="", flush=True)
+            self.at_line_start = text.endswith("\n")
+
+    def end_line(self) -> None:
+        """End the open line, if there is one; never prints a blank line."""
+        if not self.at_line_start:
+            print(flush=True)
+            self.at_line_start = True
+
+    def line(self, text: str) -> None:
+        """A whole line of its own."""
+        self.end_line()
+        print(text, flush=True)
 
 
 def prompt_stats_from_chat_response(model: str, chat_response: ChatResponse) -> PromptStats:
@@ -73,6 +101,7 @@ async def prompt(
     rsp_stats: PromptStats | None = None
 
     chat_responses: list[ChatResponse] = list()
+    out = StreamPrinter()
 
     def new_raw_prompt_response(
         failure_error: str | None = None, failure_stacktrace: str | None = None
@@ -124,16 +153,17 @@ async def prompt(
 
             thinking: str | None = message.get("thinking", None)
             if thinking:
+                if len(rsp_thinking_text) == 0:
+                    out.line(rule(THINKING_RULE))
                 rsp_thinking_text += thinking
-                print(thinking, end="", flush=True)
+                out.write(thinking)
 
             content: str = message.get("content", None)
             if content is not None and content != "":
                 if len(rsp_content_text) == 0:
-                    print()
-                    print(rule(RESPONSE_RULE))
+                    out.line(rule(RESPONSE_RULE))
                 rsp_content_text += content
-                print(content, end="", flush=True)
+                out.write(content)
 
             tool_calls = message.get("tool_calls", None)
             if tool_calls is not None and len(tool_calls) > 0:
@@ -148,17 +178,18 @@ async def prompt(
         raise
 
     finally:
+        # After a failure or Ctrl-C too, the handler's line starts on a line of its own.
+        out.end_line()
         raw_log.write(model, tool_round, chat_responses, failure, rq.settings)
 
     if len(rsp_content_text) != 0:
-        print()
-        print(rule(RESPONSE_RULE))
+        out.line(rule(RESPONSE_RULE))
 
     if rsp_stats:
-        print(
+        out.line(
             f"{rsp_stats.prompt_eval_count} prompt tokens evaluated in {rsp_stats.prompt_eval_duration_s:.2f} seconds => {rsp_stats.tokens_in_per_second:.1f} tokens per second"
         )
-        print(
+        out.line(
             f"{rsp_stats.eval_count} tokens generated in {rsp_stats.eval_duration_s:.2f} seconds => {rsp_stats.tokens_out_per_second:.1f} tokens per second"
         )
 
