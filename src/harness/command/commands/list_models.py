@@ -1,17 +1,25 @@
 from ollama import ListResponse
+from rich.table import Table
 
 from harness.command.abstract import AbstractHarnessCommand
 from harness.command.model_table import model_table
-from markdown.display import display_text_as_markdown
+from markdown.display import display_plain
 
-EXCLUDE: list[str] = ["modified_at", "parent_model", "families", "digest"]
-KEY_MAP: dict[str, str] = {"quantization_level": "quant", "parameter_size": "params"}
+# (field, heading): `name` repeats `model` and is left out (N2).
+COLUMNS: list[tuple[str, str]] = [
+    ("model", "model"),
+    ("size", "size"),
+    ("format", "format"),
+    ("family", "family"),
+    ("parameter_size", "params"),
+    ("quantization_level", "quant"),
+]
+
+NO_MODELS: str = "no models on the server"
 
 
-def list_models_table(response: ListResponse) -> str:
-    return model_table(
-        response.models, EXCLUDE, KEY_MAP, alignment="right", size_fields=["size"], column_order=["model"]
-    )
+def list_models_table(response: ListResponse) -> Table:
+    return model_table(response.models, COLUMNS, alignment="right", size_fields=["size"])
 
 
 class ListModelsCommand(AbstractHarnessCommand):
@@ -24,6 +32,9 @@ class ListModelsCommand(AbstractHarnessCommand):
             return self.usage_error("takes no arguments")
 
         response: ListResponse = await self.client.list()
-        display_text_as_markdown(self.console, list_models_table(response))
+        if not response.models:
+            display_plain(self.console, NO_MODELS)
+        else:
+            self.console.print(list_models_table(response))
 
         return True

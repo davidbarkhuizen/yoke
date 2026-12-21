@@ -35,7 +35,7 @@ it. Last written 2026-12-21 (second session).
    skipped. That is right, but it's noisy; skipping `__pycache__` folders as `.git`
    is would be quieter.
 
-None of these is started. Ask the owner before planning them.
+Planned in [`small-fixes-2026-12-21-workplan.md`](small-fixes-2026-12-21-workplan.md) (#26, N1–N6, U1–U4); go given 2026-12-21. U1 (items 1–2) in #27.
 
 ## Facts to keep in mind
 

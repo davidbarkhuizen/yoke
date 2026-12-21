@@ -27,7 +27,10 @@ report, in markdown format
 
 ## response format
 
-- single markdown document
+two markdown documents:
+
+1. analysis
+
   * document title
   * document structure
     - summary of issues
@@ -37,4 +40,8 @@ report, in markdown format
       * `contradictions`
       * `ambiguities`
       * `redundancies`
-  * revised specification
+  
+2. revised specification
+
+  * only the revised specification
+  * strictly no commentary or meta-narrative

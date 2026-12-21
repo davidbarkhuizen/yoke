@@ -141,10 +141,10 @@ exactly as typed.
 | Command | Usage | Description |
 | --- | --- | --- |
 | `help` | `help` | Print the command table |
-| `list-models` | `list-models` | List models available on the Ollama server; sizes in decimal GB / MB |
+| `list-models` | `list-models` | List models available on the Ollama server: model, size (decimal GB / MB), format, family, params, quant. A long name wraps in its cell rather than being cut short |
 | `list-tasks` | `list-tasks` | List task templates found under `system/task/` |
 | `list-tools` | `list-tools` | List registered tools |
-| `ps` | `ps` | Show models currently loaded by Ollama |
+| `ps` | `ps` | Show models currently loaded by Ollama: model, context, params, quant, size, vram, and until (local time the server unloads it); `no models loaded` if none |
 | `use-model` | `use-model [model]` | Switch the active model for the session; the name must be on the server (`foo` matches `foo:latest`) |
 | `?` | `? [natural language query]` | One-shot query to the model, with every tool |
 | `dialog` | `dialog` | Multi-turn conversation with message history, with the `LLM` and `TEMPORAL` tools |

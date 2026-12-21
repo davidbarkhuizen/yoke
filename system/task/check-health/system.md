@@ -1,5 +1,5 @@
 # system prompt
 
-- ignore the user prompt, it will not contain any meaningful information
-- do not do any thinking, this is a health check only
-- just return the string 'ok'
+- ignore the user prompt entirely 
+- do not do any additional thinking, this request is intended only as a basic health check 
+- return the string 'ok' 
