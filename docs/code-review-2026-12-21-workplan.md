@@ -268,22 +268,19 @@ reopened before its stage starts.
 
 ## Open questions
 
-These are the owner's to answer. None of them blocks S0–S6.
+These are the owner's to answer. None of them blocks S0–S5.
 
-- **O1. Which Ollama server and model should the live smoke test (S7) use?** There is
-  no server on the development machine. Until answered, S7 runs everything except
-  the live test, and the plan stays open on that item.
-- **O2. Which model is the default?** `config.py` and the README say
-  `qwen3.6:35b-a3b`; the shipped `yoke.config.json` says
-  `qwen3-coderx30b-a3b-16k:latest`, a custom build from
-  `setup/model_files/qwen3/qwen3-coderx30b-a3b`.
-  - `qwen3.6:35b-a3b` (recommended)
-    - Pros: a new user can pull it by name.
-    - Cons: not the model the current config uses.
-  - `qwen3-coderx30b-a3b-16k:latest`
-    - Pros: what is used now.
-    - Cons: has to be built from the model file first.
-  - If not answered by S6, S6 uses `qwen3.6:35b-a3b` and says so in the PR.
+- **O1. Which Ollama server and model should the live smoke test (S7) use?**
+  **Answered 2026-12-21: jebel.** It is back in service with its CPU package power
+  limits held at 65/65 W (PL1/PL2) from every boot. The owner is installing Ollama
+  there. The committed `yoke.config.json` keeps `localhost` (#3); the smoke test points
+  at jebel through a local config that is not committed. Before the test, check that
+  both limits read 65 W and that jebel has enough free memory for the model.
+- **O2. Which model is the default?** **Answered 2026-12-21: the owner picks it and
+  downloads it on jebel.** Until then `config.py` and the README say
+  `qwen3.6:35b-a3b` and the shipped `yoke.config.json` says
+  `qwen3-coderx30b-a3b-16k:latest`. S6 makes all three name the owner's pick. If S6
+  comes first, it stops and asks.
 - **O3. What should `./yoke clean` do?** It currently runs `sudo find . -exec touch {} +`,
   which resets timestamps rather than cleaning. If that was deliberate (for example to
   fix clock skew after copying the tree), it should get its own honest name. If not
@@ -560,7 +557,8 @@ Changes:
      token; everything else goes through the console
    - the separator strings become constants in `markdown/display.py`
 4. Defaults (finding 19, D4, W12):
-   - `config.py` is the one source of defaults; the default model is O2's answer
+   - `config.py` is the one source of defaults; the default model is the owner's
+     pick (O2)
    - `yoke.config.json` is made equal to `asdict(YokeConfig())`, including the new
      `harness` section from S1
    - in `config.py`, plain defaults replace `field(default_factory=lambda: "...")`
@@ -608,15 +606,14 @@ Changes:
 4. A closing check: go through the review's findings 1–34 and D1–D13 and record next
    to each, in this workplan's coverage table, the PR that closed it and the test
    that covers it.
-5. Live smoke test (depends on O1), against the agreed server and model:
+5. Live smoke test on jebel (O1), with the owner's model (O2):
    - start the harness and run `list-models`, `ps`, `? what day of the week is it?`
      (the model uses a tool), `call-tool divide {"dividend": 1, "divisor": 0}`, and
      one task (`! summarise-code yoke`)
    - check the run folders, the log file and the extracted files
    - record the transcript in the PR
 
-Done when: the coverage table is complete; the live smoke test passes, or, if O1 is
-still open, that one item is left open in this workplan.
+Done when: the coverage table is complete; the live smoke test passes.
 
 ## Coverage
 
