@@ -12,3 +12,8 @@ def display_markdown(console: Console, markdown: Markdown):
 
 def display_text_as_markdown(console: Console, text: str):
     console.print(Markdown(text))
+
+
+def display_error(console: Console, message: str):
+    """Show an error as one plain line, `error: <message>`."""
+    console.print(f"error: {message}", markup=False, highlight=False)

@@ -59,6 +59,14 @@ class Tool:
 
 
 @dataclass
+class ToolResult:
+    """The outcome of one tool call. Only `text` goes to the model; `is_error` stays in the harness."""
+
+    text: str
+    is_error: bool = False
+
+
+@dataclass
 class RawPromptRequest:
     system_prompt: str
     user_prompts: list[str]

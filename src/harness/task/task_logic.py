@@ -16,7 +16,7 @@ from harness.tether import prompt, prompt_and_handle_tool_calls
 from markdown.display import display_text_as_markdown
 from markdown.parse import extract_embedded_text_files_from_markdown
 from markdown.render import dict_list_to_markdown_table, markdown_file_block_for_text_file
-from model.model import BinaryFile, RawPromptRequest, RawPromptResponse, TextFile, Tool
+from model.model import BinaryFile, RawPromptRequest, RawPromptResponse, TextFile
 
 
 def context_file_block_for_text_files(console, text_files: list[TextFile]) -> str:
@@ -196,8 +196,9 @@ async def execute_task(
     if rq is None:
         return None
 
-    tools: list[Tool] = []
-    rsp: RawPromptResponse = await prompt_and_handle_tool_calls(console, client, model, rq, tools)
+    rsp: RawPromptResponse = await prompt_and_handle_tool_calls(
+        console, client, model, rq, config.harness.max_tool_rounds
+    )
 
     run_folder: str = datetime.now().strftime("%Y%m%d_%H%M%S")
     task_outputs_folder: Path = user_prompt_root_folder_path / "generated" / run_folder

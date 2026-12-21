@@ -28,10 +28,16 @@ class OllamaConfig:
 
 
 @dataclass
+class HarnessConfig:
+    max_tool_rounds: int = 10
+
+
+@dataclass
 class YokeConfig:
     ollama: OllamaConfig = field(default_factory=lambda: OllamaConfig())
     folders: FoldersConfig = field(default_factory=lambda: FoldersConfig())
     log: LogConfig = field(default_factory=lambda: LogConfig())
+    harness: HarnessConfig = field(default_factory=lambda: HarnessConfig())
 
 
 def load_config_from_json_file(json_file_path: str) -> YokeConfig:
