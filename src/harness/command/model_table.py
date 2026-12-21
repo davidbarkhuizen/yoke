@@ -1,9 +1,12 @@
 from collections.abc import Sequence
+from datetime import datetime
 from typing import Any
 
 from ollama._types import ModelDetails, SubscriptableBaseModel
+from rich import box
+from rich.table import Table
 
-from markdown.render import dict_list_to_markdown_table
+MODEL_FIELD: str = "model"
 
 
 def format_size(size: int | None) -> str:
@@ -15,32 +18,49 @@ def format_size(size: int | None) -> str:
     return f"{size / 1_000_000:.1f} MB"
 
 
+def format_time(moment: datetime | None) -> str:
+    """A moment as local time, HH:MM:SS; None shows as empty."""
+    return moment.astimezone().strftime("%H:%M:%S") if moment is not None else ""
+
+
+def cell_text(field: str, value: Any, size_fields: Sequence[str]) -> str:
+    if field in size_fields:
+        return format_size(value)
+    if isinstance(value, datetime):
+        return format_time(value)
+    return "" if value is None else str(value)
+
+
+def field_value(model: SubscriptableBaseModel, field: str) -> Any:
+    """The model's own field, else its `details` field of that name; None if it has neither (E6)."""
+    if field in type(model).model_fields:
+        return getattr(model, field)
+    details: ModelDetails | None = getattr(model, "details", None)
+    return getattr(details, field, None) if details is not None else None
+
+
 def model_table(
     models: Sequence[SubscriptableBaseModel],
-    exclude: Sequence[str],
-    key_map: dict[str, str],
+    columns: Sequence[tuple[str, str]],
     alignment: str,
-    size_fields: Sequence[str],
-    column_order: list[str] | None = None,
-) -> str:
-    """A markdown table of models from `list()` or `ps()`, one row each, sorted by model (D1).
+    size_fields: Sequence[str] = (),
+) -> Table:
+    """A table of models from `list()` or `ps()`, one row each, sorted by model (D1).
 
-    The model's own fields and its `details` fields become columns, minus `exclude`,
-    renamed by `key_map`. Every row has every column, so a model with no `details` or
-    no size gets empty cells instead of raising (E6).
+    `columns` gives (field, heading) pairs, in order; a field is the model's own or
+    one of its `details`. Every row has every column, so a model with no `details` or
+    no size gets empty cells instead of raising (E6). The model column folds a name
+    too long for its width onto further lines instead of cutting it short (N3); the
+    other columns never wrap.
     """
-    rows: list[dict[str, Any]] = []
-    for model in models:
-        values: dict[str, Any] = {k: getattr(model, k) for k in type(model).model_fields if k != "details"}
-        details: ModelDetails | None = getattr(model, "details", None)
-        values.update({k: getattr(details, k) if details is not None else None for k in ModelDetails.model_fields})
+    table = Table(box=box.SIMPLE_HEAD, show_edge=False, pad_edge=False, collapse_padding=True)
+    for field, heading in columns:
+        if field == MODEL_FIELD:
+            table.add_column(heading, justify=alignment, overflow="fold")  # type: ignore[arg-type]
+        else:
+            table.add_column(heading, justify=alignment, no_wrap=True)  # type: ignore[arg-type]
 
-        row: dict[str, Any] = {}
-        for key, value in values.items():
-            if key in exclude:
-                continue
-            row[key_map.get(key, key)] = format_size(value) if key in size_fields else value
-        rows.append(row)
+    for model in sorted(models, key=lambda m: str(getattr(m, MODEL_FIELD, None) or "")):
+        table.add_row(*(cell_text(field, field_value(model, field), size_fields) for field, _ in columns))
 
-    rows.sort(key=lambda row: str(row.get("model") or ""))
-    return dict_list_to_markdown_table(rows, alignment, column_order=column_order)
+    return table
