@@ -91,6 +91,26 @@ async def test_input_files(tmp_path: Path, console) -> None:
     assert "skipped: latin1.txt (not valid UTF-8)" in out
 
 
+async def test_pycache_folders_are_skipped_silently(tmp_path: Path, console) -> None:
+    make_files(
+        tmp_path,
+        {
+            "__pycache__/a.cpython-314.pyc": b"\x00\x01pyc",
+            "pkg/__pycache__/b.cpython-314.pyc": b"\x00\x02pyc",
+            "pkg/__pycache__/notes.txt": b"text, but inside a cache folder\n",
+            "__pycache__.txt": b"a file, not the folder\n",
+            "my__pycache__/x.py": b"x = 1\n",
+            ".git/HEAD": b"ref\n",
+            "photo.png": b"\x89PNG\x00",
+        },
+    )
+    files = await load_input_files(console, tmp_path)
+    assert [f.path for f in files] == ["__pycache__.txt", "my__pycache__/x.py"]
+    out = console.text()
+    assert "__pycache__/" not in out and ".git" not in out
+    assert out == "skipped: photo.png (binary)\n"
+
+
 async def test_missing_files_folder_gives_no_files(tmp_path: Path, console) -> None:
     assert await load_input_files(console, tmp_path / "nope") == []
 

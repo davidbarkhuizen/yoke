@@ -186,8 +186,9 @@ Task names may be nested (any directory under `system/task/` containing a
 2. Loads `user/task/<specification-name>/specification.md` and embeds the text
    files under `user/task/<specification-name>/files/` into the prompt:
    - every regular file, at any depth, **dotfiles included** (`.gitignore`,
-     `.env`, ...), except anything inside a `.git` folder: don't put secrets there
-     that the model shouldn't see
+     `.env`, ...), except anything inside a `.git` or `__pycache__` folder, which
+     is skipped without a message. Don't put secrets there that the model
+     shouldn't see
    - each named by its path relative to `files/` (`src/app.py`), the name the
      model is asked to use when it writes files back
    - in sorted order, so the prompt is the same from run to run
