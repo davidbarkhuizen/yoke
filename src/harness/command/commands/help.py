@@ -24,7 +24,9 @@ class HelpCommand(AbstractHarnessCommand):
     def command(self) -> str:
         return "help"
 
-    async def execute(self, model: str, args: list[str]) -> bool:
+    async def execute(self, model: str, args_text: str) -> bool:
+        if args_text.strip():
+            return self.usage_error("takes no arguments")
 
         display_text_as_markdown(self.console, "```----------------------------------------```")
         display_text_as_markdown(self.console, "```Yoke LLM Harness. 2026. David Barkhuizen```")

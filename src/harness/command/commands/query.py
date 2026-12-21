@@ -14,17 +14,16 @@ class QueryCommand(AbstractHarnessCommand):
         return "?"
 
     @property
-    def name(self) -> str:
-        return "natural language query"
-
-    @property
     def usage(self) -> str:
-        return "? [natural language query]"
+        return f"{self.command} [natural language query]"
 
-    async def execute(self, model: str, args: list[str]) -> bool:
+    async def execute(self, model: str, args_text: str) -> bool:
+
+        text: str = args_text.strip()
+        if not text:
+            return self.usage_error("no query")
 
         available_tools: list[Tool] = [tool for tool in load_tools()]
-        text = " ".join(args)
 
         rq = RawPromptRequest(system_prompt="", user_prompts=[text], tools=available_tools)
         rsp = await prompt_and_handle_tool_calls(

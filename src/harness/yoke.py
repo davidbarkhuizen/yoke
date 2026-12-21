@@ -1,4 +1,3 @@
-import traceback
 from collections.abc import Callable
 
 from ollama import AsyncClient
@@ -17,32 +16,46 @@ from harness.command.commands.ps import PSCommand
 from harness.command.commands.query import QueryCommand
 from harness.command.commands.task import TaskCommand
 from harness.command.commands.use_model import UseModelCommand
+from harness.interrupt import read_line, run_interruptible
 from harness.tether import new_async_ollama_client
-from markdown.display import display_text_as_markdown, new_markdown_console
+from markdown.display import display_error, new_markdown_console
+
+
+def parse_command_line(line: str) -> tuple[str, str] | None:
+    """Split an input line into the command name, lowercased for matching, and the rest of the line as typed (W15)."""
+    parts: list[str] = line.strip().split(maxsplit=1)
+    if len(parts) == 0:
+        return None
+    return parts[0].lower(), parts[1] if len(parts) > 1 else ""
 
 
 async def runloop(
     console, get_model: Callable[[], str], match_harness_command: Callable[[str], AbstractHarnessCommand | None]
 ):
-    while (invocation := input(f"\n{get_model()} > ").strip().lower()) not in ["exit", "quit"]:
-        if len(invocation) == 0:
-            continue
-
-        splut: list[str] = list()
+    """Read commands until `exit`, `quit` or Ctrl-D. Ctrl-C at the prompt clears the line (W16)."""
+    while True:
         try:
-            splut = [token for token in invocation.split(" ") if token not in [" ", ""]]
-        except Exception as e:
-            display_text_as_markdown(console, f"error: exception parsing harness command {invocation}: {e}")
+            line: str = read_line(f"\n{get_model()} > ")
+        except KeyboardInterrupt:
+            print()
+            continue
+        except EOFError:
+            print()
+            return
+
+        parsed = parse_command_line(line)
+        if parsed is None:
+            continue
+        command_name, args_text = parsed
+        if command_name in ["exit", "quit"]:
+            return
+
+        command: AbstractHarnessCommand | None = match_harness_command(command_name)
+        if command is None:
             continue
 
-        match splut:
-            case []:
-                continue
-            case [command_name, *command_args]:
-                command: AbstractHarnessCommand | None = match_harness_command(command_name)
-                if command is None:
-                    continue
-                await execute_harness_command(console, get_model(), command, command_args)
+        # The command runs as its own task, which Ctrl-C cancels; execute_harness_command reports it.
+        await run_interruptible(execute_harness_command(console, get_model(), command, args_text))
 
 
 async def harness_llm(client: AsyncClient, config: YokeConfig):
@@ -50,20 +63,15 @@ async def harness_llm(client: AsyncClient, config: YokeConfig):
     _model = config.ollama.default_model
 
     def get_model() -> str:
-        nonlocal _model
         return _model
 
-    def switch_model(model: str) -> bool:
+    def switch_model(model: str) -> None:
         nonlocal _model
-
         _model = model
-        return True
 
     harness_commands: list[AbstractHarnessCommand] = list()
 
     def register_harness_commands():
-        nonlocal harness_commands
-
         harness_commands.extend(
             [
                 T_HarnessCommand(config, client, _console)
@@ -86,14 +94,11 @@ async def harness_llm(client: AsyncClient, config: YokeConfig):
     def match_harness_command(command_name: str) -> AbstractHarnessCommand | None:
         matching_commands = [cmd for cmd in harness_commands if cmd.command == command_name]
         if len(matching_commands) == 0:
-            display_text_as_markdown(_console, f"error:  **unknown harness command: {command_name}**")
+            display_error(_console, f"unknown command {command_name}; type help for the list")
             return None
 
         if len(matching_commands) > 1:
-            display_text_as_markdown(
-                _console,
-                f"error:  **invalid harness command configuration, multiple commands found matching {command_name}**",
-            )
+            display_error(_console, f"more than one command is named {command_name}")
             return None
 
         return matching_commands[0]
@@ -103,7 +108,7 @@ async def harness_llm(client: AsyncClient, config: YokeConfig):
     help_command: AbstractHarnessCommand | None = match_harness_command("help")
     if help_command is None:
         raise ValueError("cannot locate help command")
-    await execute_harness_command(_console, _model, help_command, [])
+    await execute_harness_command(_console, _model, help_command, "")
 
     await runloop(_console, get_model, match_harness_command)
 
@@ -112,8 +117,5 @@ async def yoke(config: YokeConfig):
     client = new_async_ollama_client(config.ollama.host, config.ollama.port)
     try:
         await harness_llm(client, config)
-    except:
-        traceback.print_exc()
-        raise
     finally:
         await client.close()

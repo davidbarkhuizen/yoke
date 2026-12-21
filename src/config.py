@@ -3,7 +3,7 @@ from dataclasses import asdict, dataclass, field
 from enum import Enum
 from typing import Any
 
-from dacite import from_dict
+from dacite import DaciteError, from_dict
 from dacite.config import Config
 
 CONFIG_FILE_PATH = "./yoke.config.json"
@@ -40,28 +40,31 @@ class YokeConfig:
     harness: HarnessConfig = field(default_factory=lambda: HarnessConfig())
 
 
+class ConfigError(Exception):
+    """The config file can't be used; the message says why, in one line."""
+
+
 def load_config_from_json_file(json_file_path: str) -> YokeConfig:
+    """Load a config file. Raises FileNotFoundError if it's missing and ConfigError if it's invalid."""
 
-    data: dict[str, Any]
-    with open(json_file_path) as f:
-        data = json.load(f)
+    try:
+        with open(json_file_path) as f:
+            data: Any = json.load(f)
+    except json.JSONDecodeError as e:
+        raise ConfigError(f"{json_file_path} is invalid: {e}") from e
 
-    config: YokeConfig = from_dict(data_class=YokeConfig, data=data, config=Config(cast=[Enum]))
-    return config
+    if not isinstance(data, dict):
+        raise ConfigError(f"{json_file_path} is invalid: it must hold a JSON object")
+
+    try:
+        return from_dict(data_class=YokeConfig, data=data, config=Config(cast=[Enum]))
+    except DaciteError as e:
+        raise ConfigError(f"{json_file_path} is invalid: {e}") from e
 
 
 def write_config_to_json_file(config: YokeConfig, json_file_path: str) -> None:
     with open(json_file_path, "w") as json_file:
         json.dump(asdict(config), json_file)
-
-
-def load_config_from_file(config_file_path: str) -> YokeConfig | None:
-
-    try:
-        return load_config_from_json_file(config_file_path)
-    except FileNotFoundError as e:
-        print(f"exception attempting to load config file {config_file_path}: {e}")
-        return None
 
 
 def create_new_default_config(json_config_file_path: str) -> YokeConfig:
@@ -71,10 +74,20 @@ def create_new_default_config(json_config_file_path: str) -> YokeConfig:
     return config
 
 
-def configure_from_json_file(json_config_file_path: str = CONFIG_FILE_PATH) -> YokeConfig:
+def configure_from_json_file(json_config_file_path: str | None = None) -> YokeConfig:
+    """The config from the named file, or from ./yoke.config.json when none is named (W17).
 
-    if (config := load_config_from_file(json_config_file_path)) is not None:
-        return config
+    A missing default file is created with the defaults; a missing named file is an
+    error. Raises ConfigError if the file can't be used.
+    """
 
-    print("not configured")
-    return create_new_default_config(json_config_file_path)
+    if json_config_file_path is not None:
+        try:
+            return load_config_from_json_file(json_config_file_path)
+        except FileNotFoundError as e:
+            raise ConfigError(f"{json_config_file_path} does not exist") from e
+
+    try:
+        return load_config_from_json_file(CONFIG_FILE_PATH)
+    except FileNotFoundError:
+        return create_new_default_config(CONFIG_FILE_PATH)
