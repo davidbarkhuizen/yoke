@@ -1,8 +1,11 @@
 import json
+import sys
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
 from dacite import DaciteError, from_dict
+
+from request_settings import DEFAULT_ENTRY, RequestSettings, SettingsError, check_request_settings, settings_for_model
 
 CONFIG_FILE_PATH = "./yoke.config.json"
 
@@ -40,6 +43,14 @@ class YokeConfig:
     folders: FoldersConfig = field(default_factory=FoldersConfig)
     log: LogConfig = field(default_factory=LogConfig)
     harness: HarnessConfig = field(default_factory=HarnessConfig)
+    # Request settings per model, with "*" for every model (request-settings workplan, K1).
+    # Unset fields are not sent, so the model's Modelfile applies (K3).
+    models: dict[str, RequestSettings] = field(default_factory=lambda: {DEFAULT_ENTRY: RequestSettings()})
+
+
+def settings_for(config: YokeConfig, model: str) -> RequestSettings:
+    """The request settings for `model`: the "*" entry with the model's own entry over it."""
+    return settings_for_model(config.models, model)
 
 
 class ConfigError(Exception):
@@ -59,9 +70,20 @@ def load_config_from_json_file(json_file_path: str) -> YokeConfig:
         raise ConfigError(f"{json_file_path} is invalid: it must hold a JSON object")
 
     try:
-        return from_dict(data_class=YokeConfig, data=data)
+        config: YokeConfig = from_dict(data_class=YokeConfig, data=data)
     except DaciteError as e:
         raise ConfigError(f"{json_file_path} is invalid: {e}") from e
+
+    warnings: list[str] = []
+    for name, settings in config.models.items():
+        try:
+            warnings.extend(check_request_settings(settings, f"models[{name!r}]"))
+        except SettingsError as e:
+            raise ConfigError(f"{json_file_path} is invalid: {e}") from e
+    for warning in warnings:
+        print(f"warning: {json_file_path}: {warning}", file=sys.stderr)
+
+    return config
 
 
 def write_config_to_json_file(config: YokeConfig, json_file_path: str) -> None:

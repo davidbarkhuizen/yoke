@@ -99,7 +99,15 @@ async def prompt(
     tools: list[Callable] = [tool.function for tool in rq.tools]
     failure: BaseException | None = None
     try:
-        async for chat_response in await client.chat(model=model, messages=msg_history, tools=tools, stream=True):
+        stream = await client.chat(
+            model=model,
+            messages=msg_history,
+            tools=tools,
+            stream=True,
+            think=rq.settings.think,
+            options=rq.settings.chat_options(),
+        )
+        async for chat_response in stream:
             chat_responses.append(chat_response)
 
             responding_model: str | None = chat_response.model
@@ -188,7 +196,13 @@ async def prompt_and_handle_tool_calls(
                 console,
                 client,
                 model,
-                RawPromptRequest(system_prompt="", user_prompts=[], tools=[], message_history=message_history),
+                RawPromptRequest(
+                    system_prompt="",
+                    user_prompts=[],
+                    tools=[],
+                    message_history=message_history,
+                    settings=rq.settings,
+                ),
                 tool_round=rounds + 1,
             )
             # The model was offered no tools; any call it makes anyway is answered too.
@@ -208,7 +222,13 @@ async def prompt_and_handle_tool_calls(
             console,
             client,
             model,
-            RawPromptRequest(system_prompt="", user_prompts=[], tools=rq.tools, message_history=message_history),
+            RawPromptRequest(
+                system_prompt="",
+                user_prompts=[],
+                tools=rq.tools,
+                message_history=message_history,
+                settings=rq.settings,
+            ),
             tool_round=rounds,
         )
 

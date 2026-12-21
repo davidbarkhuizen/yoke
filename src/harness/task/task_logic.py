@@ -3,12 +3,13 @@ from pathlib import Path
 from ollama import AsyncClient
 
 from common.file_utils import read_binary_file_async, read_text_file_async
-from config import YokeConfig
+from config import YokeConfig, settings_for
 from harness.run_folder import save_run
 from harness.tether import prompt_and_handle_tool_calls
 from markdown.display import display_error, display_plain, display_text_as_markdown
 from markdown.render import dict_list_to_markdown_table, markdown_file_block_for_text_file
 from model.model import RawPromptRequest, RawPromptResponse, TextFile
+from request_settings import SettingsError, load_task_settings
 
 
 def context_file_block_for_text_files(console, text_files: list[TextFile]) -> str:
@@ -142,6 +143,19 @@ async def execute_task(
     )
     if rq is None:
         return None
+
+    # The task's own settings.json, if any, over the model's settings (request-settings workplan, K10).
+    try:
+        task_settings, warnings = load_task_settings(tasks_system_prompt_root_folder_path, task)
+    except SettingsError as e:
+        display_error(console, str(e))
+        return None
+    for warning in warnings:
+        display_plain(console, f"warning: {warning}")
+
+    rq.settings = settings_for(config, model)
+    if task_settings is not None:
+        rq.settings = task_settings.merged_over(rq.settings)
 
     rsp: RawPromptResponse = await prompt_and_handle_tool_calls(
         console, client, model, rq, config.harness.max_tool_rounds

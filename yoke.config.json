@@ -13,5 +13,12 @@
   },
   "harness": {
     "max_tool_rounds": 10
+  },
+  "models": {
+    "*": {
+      "num_ctx": null,
+      "think": null,
+      "options": {}
+    }
   }
 }

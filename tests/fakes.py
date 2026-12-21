@@ -119,6 +119,8 @@ class Request:
     messages: list[Any] = field(default_factory=list)
     tools: list[Any] = field(default_factory=list)
     stream: bool | None = None
+    think: bool | str | None = None
+    options: dict[str, Any] | None = None
 
 
 class FakeAsyncClient:
@@ -167,6 +169,8 @@ class FakeAsyncClient:
         *,
         tools: Sequence[Any] | None = None,
         stream: bool = False,
+        think: bool | str | None = None,
+        options: Mapping[str, Any] | None = None,
         **_: Any,
     ) -> ChatResponse | AsyncIterator[ChatResponse]:
         self.requests.append(
@@ -176,6 +180,8 @@ class FakeAsyncClient:
                 messages=copy.deepcopy(list(messages or [])),
                 tools=list(tools or []),
                 stream=stream,
+                think=think,
+                options=dict(options) if options is not None else None,
             )
         )
         steps: Sequence[StreamStep] = self.streams.popleft() if self.streams else reply(model)
