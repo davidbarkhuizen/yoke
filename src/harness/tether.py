@@ -79,7 +79,7 @@ async def prompt(
 
         msg_history.append(
             new_message(
-                role=ChatRole.ASSISTENT,
+                role=ChatRole.ASSISTANT,
                 content=rsp_content_text,
                 tool_calls=rsp_tool_calls,
             )

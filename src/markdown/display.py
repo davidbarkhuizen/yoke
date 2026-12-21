@@ -19,10 +19,6 @@ def rule(char: str = RESPONSE_RULE) -> str:
     return (char * RULE_WIDTH)[:RULE_WIDTH]
 
 
-def display_markdown(console: Console, markdown: Markdown):
-    console.print(markdown)
-
-
 def display_text_as_markdown(console: Console, text: str):
     console.print(Markdown(text))
 

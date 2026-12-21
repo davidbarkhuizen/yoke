@@ -3,8 +3,9 @@ import builtins
 from config import HarnessConfig, YokeConfig
 from fakes import FakeAsyncClient, reply, tool_call
 from harness.command.commands.dialog import DialogCommand
-from harness.tether import prompt_and_handle_tool_calls
+from harness.tether import prompt, prompt_and_handle_tool_calls
 from helpers import unanswered_tool_calls
+from markdown.display import RESPONSE_RULE, rule
 from model.model import RawPromptRequest, Tool
 
 M = "m"
@@ -108,3 +109,14 @@ async def test_capped_dialog_turn_leaves_a_valid_history_for_the_next_turn(conso
     assert second_turn.messages[-1] == {"role": "user", "content": "second"}
     assert unanswered_tool_calls(second_turn.messages) == []
     assert any(m.get("tool_calls") for m in second_turn.messages)
+
+
+async def test_no_closing_rule_without_content(console, capsys) -> None:
+    """Finding 6: the closing separator is printed only after streamed content."""
+    client = FakeAsyncClient(streams=[reply(M, tool_calls=[tool_call("echo", {"text": "x"})]), reply(M, content="hi")])
+    rq = RawPromptRequest(system_prompt="", user_prompts=["q"], tools=TOOLS)
+
+    await prompt(console, client, M, rq)
+    assert rule(RESPONSE_RULE) not in capsys.readouterr().out
+    await prompt(console, client, M, rq)
+    assert capsys.readouterr().out.count(rule(RESPONSE_RULE)) == 2
