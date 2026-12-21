@@ -1,5 +1,7 @@
 # Workplan: four small fixes seen in the live checks (2026-12-21)
 
+**Status: finished 2026-12-21.** U1 #27, U2 #28, U3 #29, U4 #30 (the live check below).
+
 Four problems seen in the live checks on jebel (code-review S8 and request-settings
 R3), listed as open in [`handover.md`](handover.md):
 
@@ -293,3 +295,25 @@ the handover.
 | 2. `ps` cut short at 80 columns (and long names in `list-models`) | N2, N3 | U1, U4 |
 | 3. lines after thinking | N4, N5 | U2, U4 |
 | 4. `__pycache__` noise | N6 | U3, U4 |
+
+## U4 result (2026-12-21, jebel)
+
+The first attempt stopped when jebel lost power during the first query's model
+load. The harness then waited with no message, because the client has no
+timeout; that is recorded in the handover as an open item. jebel came back with
+both power limits at 65 W and 29 GB available. The rerun was driven through an
+80×40 pty, with the default model and nothing set in `models`:
+
+| Step | Seen |
+| --- | --- |
+| `ps`, nothing loaded | `no models loaded` |
+| `list-models` | both names whole, the widest line 70 columns; no `name` column |
+| `? Reply with one word: hello` | a `~` rule, then the thinking, the response rule, `hello`, the response rule, the stats, each on its own line |
+| `ps` | `qwen3.6:35b-a3b_think-code   32768   35.5B   Q4_K_M  22.3 GB  0.0 MB  18:56:41`, 78 columns, whole |
+| `? what day of the week is it` | two tool rounds; each round's thinking under its own `~` rule, and the stats line starts on a new line after thinking that ended in tool calls; answered "Today is Monday." (correct) |
+| `! r4-short r4`, `files/` holding `task_logic.py` and `__pycache__/task_logic.cpython-314.pyc` | no `skipped:` line; one file embedded; answered `task_logic.py` |
+| `? Write a 300-word essay about rivers`, Ctrl-C during thinking | `**Analyze^C`, then `cancelled` on its own line, then the prompt |
+| Ctrl-D | exit 0 |
+
+Afterwards jebel had 7 GB available and no swap.
+
