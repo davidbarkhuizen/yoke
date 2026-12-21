@@ -1,9 +1,16 @@
 import glob
 import importlib
 import os
+from collections import Counter
 from pathlib import Path
 
 from model.model import Tool, ToolTag
+
+
+def check_unique_tool_names(tools: list[Tool]) -> None:
+    duplicates = sorted(name for name, count in Counter(tool.name for tool in tools).items() if count > 1)
+    if duplicates:
+        raise ValueError(f"tool names must be unique; defined more than once: {', '.join(duplicates)}")
 
 
 def load_tools(tags: list[ToolTag] | None = None) -> list[Tool]:
@@ -22,11 +29,9 @@ def load_tools(tags: list[ToolTag] | None = None) -> list[Tool]:
         importlib.import_module(f"{module_root}{module_path}").new_tool() for module_path in tool_file_module_paths
     ]
 
+    check_unique_tool_names(all_tools)
+
     if not tags:
         return all_tools
 
     return [tool for tool in all_tools if any(tag in tags for tag in tool.tags)]
-
-
-def tools_for_tag(tools: list[Tool], tag: ToolTag) -> list[Tool]:
-    return [tool for tool in tools if tag in tool.tags]

@@ -5,8 +5,8 @@ import httpx
 from ollama import AsyncClient, ChatResponse, Message
 
 from harness.tool.tool_logic import call_tool
-from markdown.display import display_text_as_markdown
-from model.model import ChatRole, PromptStats, RawPromptRequest, RawPromptResponse, Tool
+from markdown.display import display_error, display_text_as_markdown
+from model.model import ChatRole, PromptStats, RawPromptRequest, RawPromptResponse, ToolResult
 
 
 def new_async_ollama_client(host: str, port: int) -> AsyncClient:
@@ -35,11 +35,10 @@ async def prompt(console, client: AsyncClient, model: str, rq: RawPromptRequest)
 
     msg_history: list[dict[str, Any]] = [*rq.message_history]
 
-    system_message = new_message(ChatRole.SYSTEM, rq.system_prompt, [])
     if len(rq.system_prompt) > 0:
-        msg_history.append(system_message)
+        msg_history.append(new_message(ChatRole.SYSTEM, rq.system_prompt))
 
-    user_messages = [new_message(ChatRole.USER, user_prompt, []) for user_prompt in rq.user_prompts]
+    user_messages = [new_message(ChatRole.USER, user_prompt) for user_prompt in rq.user_prompts]
     msg_history.extend(user_messages)
 
     # -------------------------------------------------
@@ -143,7 +142,7 @@ async def prompt(console, client: AsyncClient, model: str, rq: RawPromptRequest)
         with open("log.log", "a") as file:
             file.write("\n".join([str(rsp) for rsp in chat_responses]))
 
-    if rsp_content_text != 0:
+    if len(rsp_content_text) != 0:
         print()
         print("-" * 80)
 
@@ -158,35 +157,59 @@ async def prompt(console, client: AsyncClient, model: str, rq: RawPromptRequest)
     return new_raw_prompt_response()
 
 
+def tool_round_limit_error(max_tool_rounds: int) -> str:
+    return f"tool round limit ({max_tool_rounds}) reached"
+
+
+def tool_message(tool_call: Message.ToolCall, text: str) -> dict[str, Any]:
+    return new_message(role=ChatRole.TOOL, tool_name=tool_call.function.name, content=text)
+
+
 async def prompt_and_handle_tool_calls(
-    console, client: AsyncClient, model: str, rq: RawPromptRequest, tools: list[Tool]
+    console, client: AsyncClient, model: str, rq: RawPromptRequest, max_tool_rounds: int
 ) -> RawPromptResponse:
+    """Prompt, run the tools the model asks for, and prompt again, for at most `max_tool_rounds` rounds.
 
-    initial_rq = rq
-    initial_rsp: RawPromptResponse = await prompt(console, client, model, initial_rq)
+    At the cap, every pending tool call is answered with an error, and one last request
+    goes out with no tools, so the model answers from what it has and the history stays
+    consistent (every tool call answered). That response is marked failed.
+    """
 
-    message_history: list[dict[str, Any]] = list(initial_rsp.message_history)
+    rsp: RawPromptResponse = await prompt(console, client, model, rq)
 
-    tool_calls: list[Message.ToolCall] = list(initial_rsp.tool_calls)
-    rsp: RawPromptResponse = initial_rsp
-    while len(tool_calls) > 0:
-        tool_call_response_messages: list[dict[str, Any]] = []
+    rounds: int = 0
+    while len(rsp.tool_calls) > 0 and not rsp.failed:
+        message_history: list[dict[str, Any]] = list(rsp.message_history)
 
-        for tool_call in tool_calls:
-            tool_call_response: str | None = await call_tool(console, tools, tool_call)
-            tool_call_response_messages.append(
-                new_message(role=ChatRole.TOOL, tool_name=tool_call.function.name, content=str(tool_call_response))
+        if rounds >= max_tool_rounds:
+            limit_error: str = tool_round_limit_error(max_tool_rounds)
+            display_error(console, limit_error)
+            message_history.extend(tool_message(tc, f"error: {limit_error}") for tc in rsp.tool_calls)
+
+            rsp = await prompt(
+                console,
+                client,
+                model,
+                RawPromptRequest(system_prompt="", user_prompts=[], tools=[], message_history=message_history),
             )
+            # The model was offered no tools; any call it makes anyway is answered too.
+            rsp.message_history.extend(tool_message(tc, f"error: {limit_error}") for tc in rsp.tool_calls)
+            rsp.tool_calls = []
+            if not rsp.failed:
+                rsp.failed = True
+                rsp.failure_error = limit_error
+            return rsp
 
-        message_history.extend(tool_call_response_messages)
+        for tool_call in rsp.tool_calls:
+            result: ToolResult = await call_tool(console, rq.tools, tool_call)
+            message_history.append(tool_message(tool_call, result.text))
+        rounds += 1
 
         rsp = await prompt(
             console,
             client,
             model,
-            RawPromptRequest(system_prompt="", user_prompts=[], tools=tools, message_history=message_history),
+            RawPromptRequest(system_prompt="", user_prompts=[], tools=rq.tools, message_history=message_history),
         )
-        tool_calls = [*rsp.tool_calls]
-        message_history = rsp.message_history
 
     return rsp

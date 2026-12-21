@@ -27,7 +27,9 @@ class QueryCommand(AbstractHarnessCommand):
         text = " ".join(args)
 
         rq = RawPromptRequest(system_prompt="", user_prompts=[text], tools=available_tools)
-        rsp = await prompt_and_handle_tool_calls(self.console, self.client, model, rq, available_tools)
+        rsp = await prompt_and_handle_tool_calls(
+            self.console, self.client, model, rq, self.config.harness.max_tool_rounds
+        )
 
         now: datetime = datetime.now()
         query_outputs_folder: Path = (

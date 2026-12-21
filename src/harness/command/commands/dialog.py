@@ -39,7 +39,9 @@ class DialogCommand(AbstractHarnessCommand):
             rq = RawPromptRequest(
                 system_prompt="", user_prompts=[utterance], tools=tools, message_history=message_history
             )
-            rsp = await prompt_and_handle_tool_calls(self.console, self.client, model, rq, tools)
+            rsp = await prompt_and_handle_tool_calls(
+                self.console, self.client, model, rq, self.config.harness.max_tool_rounds
+            )
 
             now: datetime = datetime.now()
             query_outputs_folder: Path = (
