@@ -1,10 +1,9 @@
-from datetime import datetime
 from pathlib import Path
 from typing import Any
 
 from harness.command.abstract import AbstractHarnessCommand
 from harness.interrupt import CANCELLED, read_line, run_interruptible
-from harness.task.task_logic import write_prompt_response_elements_to_disk
+from harness.run_folder import save_run
 from harness.tether import prompt_and_handle_tool_calls
 from harness.tool.tool_registry import load_tools
 from model.model import RawPromptRequest, RawPromptResponse, Tool, ToolTag
@@ -23,12 +22,7 @@ class DialogCommand(AbstractHarnessCommand):
             self.console, self.client, model, rq, self.config.harness.max_tool_rounds
         )
 
-        now: datetime = datetime.now()
-        query_outputs_folder: Path = (
-            Path(self.config.folders.user) / "query" / now.strftime("%Y%m%d") / now.strftime("%H%M_%S")
-        )
-
-        _ = await write_prompt_response_elements_to_disk(self.console, rsp, query_outputs_folder)
+        await save_run(self.console, rsp, Path(self.config.folders.user) / "dialog")
         return rsp
 
     async def execute(self, model: str, args_text: str) -> bool:

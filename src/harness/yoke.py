@@ -16,6 +16,7 @@ from harness.command.commands.ps import PSCommand
 from harness.command.commands.query import QueryCommand
 from harness.command.commands.task import TaskCommand
 from harness.command.commands.use_model import UseModelCommand
+from harness import raw_log
 from harness.interrupt import read_line, run_interruptible
 from harness.tether import new_async_ollama_client
 from markdown.display import display_error, new_markdown_console
@@ -59,6 +60,7 @@ async def runloop(
 
 
 async def harness_llm(client: AsyncClient, config: YokeConfig):
+    raw_log.configure(config.log.root_folder)
     _console: Console = new_markdown_console()
     _model = config.ollama.default_model
 

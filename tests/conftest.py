@@ -34,3 +34,13 @@ def workdir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 @pytest.fixture
 def client() -> FakeAsyncClient:
     return FakeAsyncClient()
+
+
+@pytest.fixture(autouse=True)
+def raw_log_off():
+    """The raw log is module state: off unless a test configures it, and off again afterwards."""
+    from harness import raw_log
+
+    raw_log.configure(None)
+    yield
+    raw_log.configure(None)

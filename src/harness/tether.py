@@ -4,6 +4,7 @@ from typing import Any, Callable
 import httpx
 from ollama import AsyncClient, ChatResponse, Message
 
+from harness import raw_log
 from harness.tool.tool_logic import call_tool
 from markdown.display import display_error, display_text_as_markdown
 from model.model import ChatRole, PromptStats, RawPromptRequest, RawPromptResponse, ToolResult
@@ -27,7 +28,9 @@ def new_message(
     return core
 
 
-async def prompt(console, client: AsyncClient, model: str, rq: RawPromptRequest) -> RawPromptResponse:
+async def prompt(
+    console, client: AsyncClient, model: str, rq: RawPromptRequest, tool_round: int = 0
+) -> RawPromptResponse:
 
     # system_prompt_length: int = len(rq.system_prompt)
     # user_prompt_length: int = sum([len(text) for text in rq.user_prompts])
@@ -74,6 +77,7 @@ async def prompt(console, client: AsyncClient, model: str, rq: RawPromptRequest)
         )
 
     tools: list[Callable] = [tool.function for tool in rq.tools]
+    failure: BaseException | None = None
     try:
         async for chat_response in await client.chat(model=model, messages=msg_history, tools=tools, stream=True):
             chat_responses.append(chat_response)
@@ -133,14 +137,18 @@ async def prompt(console, client: AsyncClient, model: str, rq: RawPromptRequest)
                     eval_duration_s=safe_divide(chat_response.get("eval_duration", 0), 1e9),
                 )
 
-    except httpx.ConnectError:
+    except httpx.ConnectError as e:
+        failure = e
         error: str = "error connecting to ollama server"
         display_text_as_markdown(console, f"**{error}**")
         return new_raw_prompt_response(failure_error=error, failure_stacktrace=traceback.format_exc())
 
+    except BaseException as e:
+        failure = e
+        raise
+
     finally:
-        with open("log.log", "a") as file:
-            file.write("\n".join([str(rsp) for rsp in chat_responses]))
+        raw_log.write(model, tool_round, chat_responses, failure)
 
     if len(rsp_content_text) != 0:
         print()
@@ -191,6 +199,7 @@ async def prompt_and_handle_tool_calls(
                 client,
                 model,
                 RawPromptRequest(system_prompt="", user_prompts=[], tools=[], message_history=message_history),
+                tool_round=rounds + 1,
             )
             # The model was offered no tools; any call it makes anyway is answered too.
             rsp.message_history.extend(tool_message(tc, f"error: {limit_error}") for tc in rsp.tool_calls)
@@ -210,6 +219,7 @@ async def prompt_and_handle_tool_calls(
             client,
             model,
             RawPromptRequest(system_prompt="", user_prompts=[], tools=rq.tools, message_history=message_history),
+            tool_round=rounds,
         )
 
     return rsp

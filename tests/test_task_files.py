@@ -6,7 +6,8 @@ import pytest
 from common.file_utils import safe_child_path
 from config import FoldersConfig, YokeConfig
 from fakes import FakeAsyncClient, reply
-from harness.task.task_logic import execute_task, load_input_files, write_extracted_files
+from harness.run_folder import write_extracted_files
+from harness.task.task_logic import execute_task, load_input_files
 from model.model import ExtractedTextFile
 
 
