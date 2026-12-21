@@ -2,7 +2,7 @@
   "ollama": {
     "host": "localhost",
     "port": 11434,
-    "default_model": "qwen3.6:35b-a3b"
+    "default_model": "qwen3.6:35b-a3b_think-code"
   },
   "folders": {
     "system": "system",

@@ -19,11 +19,11 @@ it. Last written 2026-12-21.
 
 ## Seen in the smoke test, not fixed (outside the plan)
 
-1. **Tasks can run out of context.** `! summarise-code yoke` sent 2,241 prompt tokens.
-   The model then thought for 1,853 tokens and hit Ollama's default 4,096-token
-   context (`done_reason: "length"`), so no `output.md` was written. The context
-   size (`num_ctx`) and `think` can't be set from config yet. That is specification
-   objective 1's unbuilt part (W14), and the obvious next feature.
+1. **Tasks ran out of context** on the base model: `! summarise-code yoke` filled
+   Ollama's default 4,096-token context with thinking (`done_reason: "length"`), so
+   no `output.md` was written. The default model is now the 32k variant (see jebel,
+   below). Setting `num_ctx` and `think` per request from config is still
+   specification objective 1's unbuilt part (W14).
 2. `ps` with no model loaded prints nothing at all; a line such as
    `no models loaded` would be clearer.
 3. At 80 columns, `ps`'s table cuts its cell text short (`qwen3.6:3…`).
@@ -46,10 +46,14 @@ None of these is started. Ask the owner before planning them.
 
 - `jebel.local:11434`, Ollama 0.40.25, a systemd service with
   `OLLAMA_HOST=0.0.0.0:11434` and `OLLAMA_MAX_LOADED_MODELS=1`. 30 GB RAM, CPU only.
-- The model is `qwen3.6:35b-a3b` (22.6 GB; 22.1 GB loaded, which leaves about
-  7 GB free).
+- Models: `qwen3.6:35b-a3b` (22.6 GB) and, built from it on 2026-12-21 with the repo's
+  Modelfile (`setup/model_files/qwen3/qwen-3x6_35b_a3b/`),
+  **`qwen3.6:35b-a3b_think-code`, the default since then**. The variant has a 32k
+  context and Qwen's thinking/coding sampling. Loaded, it takes 23 GB and leaves
+  7 GB free.
   - Measured speeds: prompt evaluation runs at about 70 tokens/s cold and about
-    580 tokens/s with a warm cache; generation runs at about 4 tokens/s.
+    580 tokens/s with a warm cache; generation runs at about 4 tokens/s. A full
+    32k prompt takes about 8 minutes.
   - The owner downloads models. Don't pull or delete any.
 - Before a long run, check that both power limits read `65000000`
   (`cat /sys/class/powercap/intel-rapl:0/constraint_{0,1}_power_limit_uw`), and check

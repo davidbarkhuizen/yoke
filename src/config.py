@@ -26,7 +26,7 @@ class FoldersConfig:
 class OllamaConfig:
     host: str = "localhost"
     port: int = 11434
-    default_model: str = "qwen3.6:35b-a3b"
+    default_model: str = "qwen3.6:35b-a3b_think-code"
 
 
 @dataclass
