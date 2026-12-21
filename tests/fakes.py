@@ -19,7 +19,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 import httpx
-from ollama import ChatResponse, ListResponse, Message, ProcessResponse
+from ollama import ChatResponse, ListResponse, Message, ProcessResponse, ResponseError, ShowResponse
 from ollama._types import ModelDetails
 
 
@@ -110,6 +110,18 @@ def listed_model(
     )
 
 
+def shown_model(max_context: int | None = 262144, capabilities: Sequence[str] = ("completion", "tools", "thinking")) -> ShowResponse:
+    """What `show()` returns for a model with this maximum context and these capabilities."""
+    info: dict[str, Any] = {"general.architecture": "qwen35moe"}
+    if max_context is not None:
+        info["qwen35moe.context_length"] = max_context
+    return ShowResponse(model_info=info, capabilities=list(capabilities))
+
+
+def running_model(name: str, context_length: int) -> ProcessResponse.Model:
+    return ProcessResponse.Model(name=name, model=name, context_length=context_length)
+
+
 @dataclass
 class Request:
     """One call the fake received."""
@@ -129,6 +141,8 @@ class FakeAsyncClient:
     - `streams`: scripted chat streams, used one per `chat` call, in order. When
       they run out, `chat` answers with an empty reply.
     - `models` / `running`: what `list()` and `ps()` return.
+    - `shown`: model name -> what `show()` returns; a model not in it gets a
+      `ResponseError` 404, as from the server.
     - `unreachable`: every call fails as it would with no server listening.
     - `errors`: method name -> exception raised by the next call to that method.
     """
@@ -139,7 +153,9 @@ class FakeAsyncClient:
         models: Sequence[ListResponse.Model] = (),
         running: Sequence[ProcessResponse.Model] = (),
         unreachable: bool = False,
+        shown: Mapping[str, ShowResponse] | None = None,
     ):
+        self.shown: dict[str, ShowResponse] = dict(shown or {})
         self.streams: deque[Sequence[StreamStep]] = deque(streams)
         self.models = list(models)
         self.running = list(running)
@@ -221,6 +237,15 @@ class FakeAsyncClient:
         if self.unreachable:
             raise ConnectionError("Failed to connect to Ollama (fake)")
         return ProcessResponse(models=self.running)
+
+    async def show(self, model: str) -> ShowResponse:
+        self.requests.append(Request(method="show", model=model))
+        self._raise_if_told("show")
+        if self.unreachable:
+            raise ConnectionError("Failed to connect to Ollama (fake)")
+        if model not in self.shown:
+            raise ResponseError(f"model '{model}' not found", 404)
+        return self.shown[model]
 
     async def close(self) -> None:
         self.closed = True

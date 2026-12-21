@@ -9,6 +9,7 @@ from harness.tether import prompt_and_handle_tool_calls
 from markdown.display import display_error, display_plain, display_text_as_markdown
 from markdown.render import dict_list_to_markdown_table, markdown_file_block_for_text_file
 from model.model import RawPromptRequest, RawPromptResponse, TextFile
+from harness.model_check import settings_line
 from request_settings import SettingsError, load_task_settings
 
 
@@ -154,8 +155,13 @@ async def execute_task(
         display_plain(console, f"warning: {warning}")
 
     rq.settings = settings_for(config, model)
+    source: str = "config"
     if task_settings is not None:
-        rq.settings = task_settings.merged_over(rq.settings)
+        merged = task_settings.merged_over(rq.settings)
+        if merged != rq.settings:
+            source = f"config, then {task}'s settings.json"
+        rq.settings = merged
+    display_plain(console, settings_line(model, rq.settings, source))
 
     rsp: RawPromptResponse = await prompt_and_handle_tool_calls(
         console, client, model, rq, config.harness.max_tool_rounds

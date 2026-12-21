@@ -3,9 +3,10 @@ from collections.abc import Callable
 from ollama import AsyncClient, ListResponse
 from rich.console import Console
 
-from config import YokeConfig
+from config import YokeConfig, settings_for
+from harness.model_check import settings_line
 from harness.command.abstract import AbstractHarnessCommand, split_args
-from markdown.display import display_error
+from markdown.display import display_error, display_plain
 
 
 def match_model_name(requested: str, available: list[str]) -> str | None:
@@ -55,4 +56,5 @@ class UseModelCommand(AbstractHarnessCommand):
             return False
 
         self._switch_model(new_model)
+        display_plain(self.console, settings_line(new_model, settings_for(self.config, new_model)))
         return True

@@ -64,6 +64,8 @@ settings:
   [Log](#log))
 - `harness.max_tool_rounds`: how many rounds of tool calls one request may make
   (see [Tools](#tools))
+- `models`: what each request is sent with, per model (see
+  [Request settings](#request-settings))
 
 To point at another server without editing the shipped file, keep a local copy
 and name it:
@@ -71,6 +73,44 @@ and name it:
 ```
 ./yoke --config my.config.json
 ```
+
+### Request settings
+
+`models` maps a model name to the settings its requests are sent with. The `"*"`
+entry applies to every model; a model's own entry overrides it field by field
+(`foo` and `foo:latest` find each other's entries):
+
+```json
+"models": {
+  "*": {},
+  "qwen3.6:35b-a3b": { "num_ctx": 32768, "think": true, "options": { "temperature": 0.6 } }
+}
+```
+
+- `num_ctx`: the context window, in tokens (a positive integer)
+- `think`: `true`, `false`, or a level, `"low"`, `"medium"` or `"high"`
+- `options`: any other Ollama option (`temperature`, `top_k`, `top_p`, `min_p`,
+  `num_predict`, `seed`, ...). Set `num_ctx` and `think` as their own fields, not
+  here. An unknown option name gets a warning at startup, because the server
+  ignores it silently.
+
+A field left out (or `null`) is not sent, so the server's default applies: the
+model's Modelfile `PARAMETER`, else Ollama's own. The shipped config sets nothing,
+so the default model gets the 32k context from its Modelfile. A setting that is
+sent wins over the Modelfile.
+
+A task can carry settings of its own (see [Tasks](#tasks)). The harness prints the
+settings in effect at startup, after `use-model`, and at the start of each task.
+
+**Changing `num_ctx` reloads the model**, which takes about a minute for
+`qwen3.6:35b-a3b` on a CPU server. The harness says so before such a request goes
+out. Before a request it also warns if `num_ctx` exceeds the model's maximum
+context, or if `think` is on for a model that doesn't list the thinking
+capability. The request still goes out; the server decides.
+
+Memory for the context comes on top of the weights. For `qwen3.6:35b-a3b` it is
+about 20 KB per token: 32k costs about 0.7 GB, and 128k about 2.7 GB. Its maximum
+context is 262144.
 
 ## Run
 
@@ -126,7 +166,8 @@ A task pairs a reusable **system prompt** with a **user specification**.
 system/
 └── task/
     └── <task-name>/
-        └── system.md              # system prompt for the task
+        ├── system.md              # system prompt for the task
+        └── settings.json          # optional request settings for the task
 
 user/
 └── task/
@@ -154,6 +195,11 @@ Task names may be nested (any directory under `system/task/` containing a
      named on the console
 3. Sends the request to the active model via
    `prompt_and_handle_tool_calls()` in `src/harness/tether.py`. Tasks get no tools.
+   The request settings are the model's (see
+   [Request settings](#request-settings)), with the task's own
+   `system/task/<task-name>/settings.json` over them field by field, if it has
+   one: e.g. `{"num_ctx": 65536}` or `{"think": false, "options": {"temperature": 0.2}}`.
+   A bad `settings.json` stops that task with one `error:` line.
 4. Writes the response into a timestamped run folder (see [Output](#output)).
 
 Task templates included in this repository:
@@ -175,7 +221,7 @@ Each run folder may contain:
 | `output.md` | The model's response text |
 | `thinking.md` | The model's reasoning trace, when the model emits one |
 | `message_history.json` | The full message list for the exchange |
-| `stats.json` | Timing and token counts for the run |
+| `stats.json` | Timing and token counts for the run, and under `request` the settings it was sent with (`null` = not sent) |
 | `files/` | Text files extracted from fenced code blocks in `output.md` |
 
 Every run gets a new folder. A second run in the same second gets
@@ -213,8 +259,9 @@ written.
 
 Every request to the model is appended to `<log.root_folder>/<YYYYMMDD>.log`
 (`log/` by default), every tool round included, and failed or cancelled requests
-too. Each entry starts with a header line giving the time, the model and the
-tool round, followed by the raw response chunks.
+too. Each entry starts with a header line giving the time, the model, the tool
+round, and the `think` and `options` sent (`null` = not sent), followed by the raw
+response chunks.
 
 ## Tools
 
@@ -259,6 +306,7 @@ Built-in tools:
 src/
 ├── entrypoint.py                  # starts the asyncio run loop
 ├── config.py                      # YokeConfig, JSON load/save
+├── request_settings.py            # num_ctx, think and options: merge and checks
 ├── common/file_utils.py           # async file IO, safe_child_path()
 ├── markdown/                      # parse / render / display markdown
 ├── model/model.py                 # dataclasses: Tool, RawPromptRequest, ...
@@ -267,6 +315,7 @@ src/
     ├── interrupt.py               # Ctrl-C handling
     ├── run_folder.py              # new_run_folder(), save_run()
     ├── raw_log.py                 # the log of every request
+    ├── model_check.py             # settings line; warnings against the model
     ├── tether.py                  # Ollama chat + tool-call handling
     ├── command/commands/          # one module per command
     └── tool/
