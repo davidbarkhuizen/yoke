@@ -1,4 +1,4 @@
-#! /env/bin/bash
+#!/usr/bin/env bash
 
 option="$1"
 shift 1
@@ -23,9 +23,7 @@ install () {
 test (){
 
     source .venv/bin/activate
-    cd src
     python -m pytest -v
-    cd ..
     deactivate
 }
 

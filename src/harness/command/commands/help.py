@@ -1,6 +1,7 @@
+from collections.abc import Sequence
+
 from ollama import AsyncClient
 from rich.console import Console
-from typing_extensions import Sequence
 
 from config import YokeConfig
 from harness.command.abstract import AbstractHarnessCommand
