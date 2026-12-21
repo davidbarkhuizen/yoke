@@ -196,3 +196,4 @@ cython_debug/
 user/task/**/generated/**
 user/task/**/files/**
 user/query/**
+user/dialog/**
