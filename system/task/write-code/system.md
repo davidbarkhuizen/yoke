@@ -90,6 +90,9 @@ you are an expert software architect and developer
 - the file path marker itself should be immediately preceded by a blank line
 - the markdown code section should be immediately followed by a blank line
 - the language marker for the markdown code section should be dynamically determined based on the text file
+- the outer fence of each file block must be longer than any fence inside the file
+  * if the file itself contains fenced code blocks of three backticks (for example a markdown file), open and close the file block with four backticks
+  * every opening fence inside the file must carry a language name (e.g. ```python, ```text), never a bare ```
 
 Here is an example for a python code file `zzz.py` with relative file path `xxx/yyy/zzz.py`:
 
@@ -98,6 +101,17 @@ Here is an example for a python code file `zzz.py` with relative file path `xxx/
 def hello_world():
     print('hello world')
 ```
+
+Here is an example for a markdown file `README.md` that itself contains a code block, so its outer fence has four backticks:
+
+**`README.md`**
+````markdown
+# hello
+
+```python
+hello_world()
+```
+````
 
 ## constraints
 

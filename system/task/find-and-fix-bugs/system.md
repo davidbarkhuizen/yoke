@@ -39,6 +39,16 @@ your task is to find any bugs in the code files and report back on them
         * the problematic section or sections of code
           - in respective markdown fenced code blocks
           - the line preceding the fenced code block should contain file path of the code file, in bold inline code, e.g **`main.py`**
+          - the outer fence of each block must be longer than any fence inside it: when the code itself contains a fenced block of three backticks, use four backticks for the outer fence
+          - every opening fence inside a block must carry a language name (e.g. ```python), never a bare ```
+          - for example:
+
+            **`README.md`**
+            ````markdown
+            ```python
+            hello_world()
+            ```
+            ````
         * a detailed natural language description of the finding
 
 ## constraints

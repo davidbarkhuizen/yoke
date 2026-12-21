@@ -1,22 +1,24 @@
-import asyncio
-import glob
 import json
 import os
 import traceback
 from datetime import datetime
 from pathlib import Path
 from types import FunctionType
-from typing import Any
 
 from ollama import AsyncClient, Message
 
-from common.file_utils import file_is_binary, read_text_file_async, write_text_file_async
+from common.file_utils import (
+    read_binary_file_async,
+    read_text_file_async,
+    safe_child_path,
+    write_text_file_async,
+)
 from config import YokeConfig
-from harness.tether import prompt, prompt_and_handle_tool_calls
-from markdown.display import display_text_as_markdown
+from harness.tether import prompt_and_handle_tool_calls
+from markdown.display import display_error, display_text_as_markdown
 from markdown.parse import extract_embedded_text_files_from_markdown
 from markdown.render import dict_list_to_markdown_table, markdown_file_block_for_text_file
-from model.model import BinaryFile, RawPromptRequest, RawPromptResponse, TextFile
+from model.model import ExtractedTextFile, RawPromptRequest, RawPromptResponse, TextFile
 
 
 def context_file_block_for_text_files(console, text_files: list[TextFile]) -> str:
@@ -24,12 +26,7 @@ def context_file_block_for_text_files(console, text_files: list[TextFile]) -> st
     if len(text_files) == 0:
         return ""
 
-    encoded_file_blocks = []
-    for text_file in text_files:
-        encoded_file = markdown_file_block_for_text_file(TextFile(text_file.path, text_file.text))
-        encoded_file_blocks.extend(encoded_file.split("\n"))
-
-    context_file_block: str = "\n".join(encoded_file_blocks)
+    context_file_block: str = "\n".join(markdown_file_block_for_text_file(f) for f in text_files)
 
     display_text_as_markdown(console, f"{len(text_files)} text files embedded into context file block:")
     display_text_as_markdown(
@@ -64,22 +61,44 @@ async def load_system_prompt_for_task_from_disk(console, tasks_root_folder_path:
     task_system_prompt_folder_path: Path = tasks_root_folder_path / "task" / task
     task_system_prompt_file_path: Path = task_system_prompt_folder_path / "system.md"
 
-    if not os.path.exists(task_system_prompt_file_path):
-        error: str = f"error: **unknown task {task} (path does not exist at {str(task_system_prompt_file_path)})**"
-        display_text_as_markdown(console, error)
-        return None
-
     task_system_prompt_text: str
     try:
         task_system_prompt_text = await read_text_file_async(task_system_prompt_file_path)
     except FileNotFoundError:
-        display_text_as_markdown(
-            console,
-            f"error: **system prompt file for task {task} does not exist**. expected @ {task_system_prompt_file_path}",
-        )
+        display_error(console, f"unknown task {task}: no system prompt at {task_system_prompt_file_path}")
         return None
 
     return task_system_prompt_text
+
+
+def input_file_paths(files_folder: Path) -> list[Path]:
+    """Every regular file under `files_folder`, dotfiles included, nothing inside a `.git` folder, sorted (W18)."""
+    if not files_folder.is_dir():
+        return []
+    paths = [
+        path
+        for path in files_folder.rglob("*")
+        if path.is_file() and ".git" not in path.relative_to(files_folder).parts
+    ]
+    return sorted(paths, key=lambda path: path.relative_to(files_folder).as_posix())
+
+
+async def load_input_files(console, files_folder: Path) -> list[TextFile]:
+    """The text files under `files_folder`, named relative to it. Binary and non-UTF-8 files are skipped and named."""
+    text_files: list[TextFile] = []
+    for path in input_file_paths(files_folder):
+        name: str = path.relative_to(files_folder).as_posix()
+        data: bytes = await read_binary_file_async(path)
+        if b"\x00" in data:
+            console.print(f"skipped: {name} (binary)", markup=False, highlight=False)
+            continue
+        try:
+            text: str = data.decode("utf-8")
+        except UnicodeDecodeError:
+            console.print(f"skipped: {name} (not valid UTF-8)", markup=False, highlight=False)
+            continue
+        text_files.append(TextFile(path=name, text=text))
+    return text_files
 
 
 async def load_user_prompt_for_task_from_disk(console, user_prompt_root_folder_path: Path) -> str | None:
@@ -93,22 +112,8 @@ async def load_user_prompt_for_task_from_disk(console, user_prompt_root_folder_p
         display_text_as_markdown(console, error)
         return None
 
-    async def context_file_for_file_path(file_path: str) -> TextFile | BinaryFile:
-        if await file_is_binary(file_path):
-            return BinaryFile(file_path)
-
-        contents: str = await read_text_file_async(Path(file_path))
-        return TextFile(path=file_path, text=contents)
-
     user_prompt_files_folder: Path = user_prompt_root_folder_path / "files"
-    user_prompt_files_glob_expression = f"{user_prompt_files_folder}/**/*.*"
-    user_prompt_file_paths: list[str] = glob.glob(user_prompt_files_glob_expression, recursive=True)
-    user_prompt_context_files: list[TextFile | BinaryFile] = await asyncio.gather(
-        *[context_file_for_file_path(file_path) for file_path in user_prompt_file_paths]
-    )
-    user_prompt_text_files = [
-        context_file for context_file in user_prompt_context_files if isinstance(context_file, TextFile)
-    ]
+    user_prompt_text_files: list[TextFile] = await load_input_files(console, user_prompt_files_folder)
 
     return structured_user_prompt_from_text_and_files(console, text=user_prompt_text, text_files=user_prompt_text_files)
 
@@ -135,7 +140,32 @@ class FunctionEncoder(json.JSONEncoder):
         return super().default(o)
 
 
-async def write_prompt_response_elements_to_disk(console, rsp: RawPromptResponse, folder_path: Path) -> bool:
+async def write_extracted_files(console, files: list[ExtractedTextFile], files_folder_path: Path) -> list[str]:
+    """Write each file under `files_folder_path` (W5). Returns the paths that were not written."""
+    not_written: list[str] = []
+    for text_file in files:
+        target: Path | None = safe_child_path(files_folder_path, text_file.path)
+        if target is None:
+            console.print(f"refused: {text_file.path} (outside files/)", markup=False, highlight=False)
+            not_written.append(text_file.path)
+            continue
+        try:
+            await write_text_file_async(target, text_file.text)
+        except OSError as e:
+            console.print(f"failed: {text_file.path}: {e}", markup=False, highlight=False)
+            not_written.append(text_file.path)
+            continue
+        if not text_file.terminated:
+            console.print(f"unterminated: {text_file.path}", markup=False, highlight=False)
+    return not_written
+
+
+async def write_prompt_response_elements_to_disk(console, rsp: RawPromptResponse, folder_path: Path) -> list[str] | None:
+    """Write a run's results under `folder_path`.
+
+    Returns the paths of extracted files that were not written (refused or failed), or
+    None if the run's own files could not be written.
+    """
 
     try:
         if rsp.thinking:
@@ -152,26 +182,23 @@ async def write_prompt_response_elements_to_disk(console, rsp: RawPromptResponse
             stats_file_str: str = json.dumps(rsp.stats.__dict__, indent=4)
             await write_text_file_async(folder_path / "stats.json", stats_file_str)
 
-        embedded_text_files: list[TextFile] = extract_embedded_text_files_from_markdown(rsp.content)
-        if len(embedded_text_files) > 0:
-            display_text_as_markdown(console, f"{len(embedded_text_files)} embedded text files extracted from response")
-            for text_file in embedded_text_files:
-                display_text_as_markdown(console, f"- {text_file.path}")
-
-            files_folder_path: Path = folder_path / "files"
-            os.makedirs(files_folder_path, exist_ok=True)
-
-            for text_file in embedded_text_files:
-                await write_text_file_async(files_folder_path / text_file.path, text_file.text)
-
-        return True
-
     except Exception as e:
         stack_trace: str = "\n".join(traceback.format_exception(e))
-        error_message: str = f"error: unhandled exception writing response elements to disk - {e} - {stack_trace}"
-        print(error_message)
+        display_error(console, f"could not write the run to {folder_path}: {e}\n{stack_trace}")
+        return None
 
-        return False
+    embedded_text_files: list[ExtractedTextFile] = extract_embedded_text_files_from_markdown(rsp.content)
+    if len(embedded_text_files) == 0:
+        return []
+
+    display_text_as_markdown(console, f"{len(embedded_text_files)} embedded text files extracted from response")
+    for text_file in embedded_text_files:
+        display_text_as_markdown(console, f"- {text_file.path}")
+
+    files_folder_path: Path = folder_path / "files"
+    os.makedirs(files_folder_path, exist_ok=True)
+
+    return await write_extracted_files(console, embedded_text_files, files_folder_path)
 
 
 async def execute_task(

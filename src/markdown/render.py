@@ -1,3 +1,5 @@
+import re
+
 from markdown.model import DEFAULT_LANGUAGE_MARKER, FileExtensionsForLanguageMarker, LanguageMarker
 from model.model import TextFile
 
@@ -94,17 +96,24 @@ def language_marker_from_file_extension(file_path: str) -> LanguageMarker:
     return DEFAULT_LANGUAGE_MARKER
 
 
+def fence_for_content(contents: str) -> str:
+    """A backtick fence longer than any run of backticks in the content, and at least three long."""
+    longest_run: int = max((len(run) for run in re.findall(r"`+", contents)), default=0)
+    return "`" * max(3, longest_run + 1)
+
+
 def markdown_file_block_for_text_file(text_file: TextFile):
 
     language: str = language_marker_from_file_extension(text_file.path).value
     file_path: str = text_file.path
     contents: str = text_file.text
+    fence: str = fence_for_content(contents)
 
     return f"""
 
 **`{file_path}`**
-```{language}
+{fence}{language}
 {contents}
-```
+{fence}
 
 """
