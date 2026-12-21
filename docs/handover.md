@@ -1,7 +1,7 @@
 # Handover
 
 The current state only, for the next session. Rewrite this file rather than adding to
-it. Last written 2026-12-21 (second session).
+it. Last written 2026-12-21 (third session).
 
 ## State
 
@@ -24,18 +24,18 @@ it. Last written 2026-12-21 (second session).
   `sudo` and no `touch`. If the timestamp reset was deliberate, it comes back under
   its own name.
 
-## Seen in the smoke test, not fixed (outside the plan)
+## Open items (none planned; ask the owner first)
 
-1. `ps` with no model loaded prints nothing at all; a line such as
-   `no models loaded` would be clearer.
-2. At 80 columns, `ps`'s table cuts its cell text short (`qwen3.6:3…`).
-3. The stats line follows streamed thinking with no newline in between
-   (`Final output generation.✅` then the response rule).
-4. A task copies `__pycache__/*.pyc` from its `files/` and names each one as
-   skipped. That is right, but it's noisy; skipping `__pycache__` folders as `.git`
-   is would be quieter.
+1. **No client timeout.** `new_async_ollama_client` sets no timeout, so when the
+   server disappears mid-request (jebel lost power during U4's first attempt), the
+   harness waits forever with no message. Ctrl-C still cancels. A connect timeout
+   plus a long read timeout (model loads take about a minute, and prompt evaluation
+   of a full 32k context about 8) would turn this into one `cannot reach` or
+   `lost connection` line through the one handler.
+2. **Waiting on the next `ollama` release** (see below).
 
-Planned in [`small-fixes-2026-12-21-workplan.md`](small-fixes-2026-12-21-workplan.md) (#26, N1–N6, U1–U4); go given 2026-12-21. U1 (items 1–2) in #27, U2 (item 3) in #28, U3 (item 4) in #29; U4 (live check) remains.
+The small-fixes workplan is finished (#26–#30):
+[`small-fixes-2026-12-21-workplan.md`](small-fixes-2026-12-21-workplan.md).
 
 ## Facts to keep in mind
 
@@ -79,3 +79,7 @@ Planned in [`small-fixes-2026-12-21-workplan.md`](small-fixes-2026-12-21-workpla
   (`cat /sys/class/powercap/intel-rapl:0/constraint_{0,1}_power_limit_uw`), and check
   `free -g`. Never swap jebel.
 - `sudo` on jebel needs the owner's password: anything that needs root, the owner runs.
+- jebel lost power on 2026-12-21, during a model load. After the owner restarted
+  it, the boot service had set both power limits back to 65 W. After any outage,
+  check them before running anything. `jebel.local` can fail to resolve for a
+  moment just after boot; retry.
