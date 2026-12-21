@@ -917,82 +917,85 @@ Done when: the coverage tables are complete, and the live smoke test passes.
 
 ## Coverage
 
-Every item in the review, and the stage that closes it.
+Every item in the review, the stage and PR that closed it, and what covers it
+(closing check, S8). Test names are in `tests/`; "by hand" items were checked
+once and recorded in the PR.
 
-| Item | Short label | Stage |
-| --- | --- | --- |
-| 1 | `tether.py` does not compile | S0 |
-| 2 | all input lowercased | S3 |
-| 3 | unknown tool name crashes | S1 |
-| 4 | tool failures sent as `"None"` | S1 |
-| 5 | unbounded tool-call loop | S1 |
-| 6 | condition always true | S1 |
-| 7 | 9 instead of 0 | S5 |
-| 8 | `call-tool` problems | S1 (JSON from the raw line in S3) |
-| 9 | model writes files anywhere | S2 |
-| 10 | extracted files cut short | S2 |
-| 11 | extensionless input files skipped | S2 |
-| 12 | runs in the same second collide | S4 |
-| 13 | small models shown as `0 GB` | S5 |
-| 14 | `\|` breaks tables | S6 |
-| 15 | tool docstrings don't match | S6 |
-| 16 | `ps` uses a private method | S5 |
-| 17 | connection errors handled twice | S5 |
-| 18 | startup and exit errors | S3 |
-| 19 | three default models | S7 |
-| 20 | `log.root_folder` unused | S4 |
-| 21 | launcher problems | S0 (shebang, `test`), S3 (arguments), S7 (the rest) |
-| 22 | mixed time units | S5 |
-| 23 | different run-folder formats | S4 |
-| 24 | tool sets per mode undocumented | S7 |
-| 25 | pyright ignores a missing folder | S0 |
-| 26 | mixed error formats and output | S1 (helper), S6 |
-| 27 | typos and stale text | S2 (docstring), S8 (`ASSISTENT`) |
-| 28 | unused `system_message` | S1 |
-| 29 | no check for duplicate tool names | S1 |
-| 30 | no tests | S0, then every stage |
-| 31 | no argument validation | S3 |
-| 32 | dependencies | S0 |
-| 33 | unbuilt specification items | S8 (recorded, W14) |
-| 34 | binary inputs skipped silently | S2 |
-| D1 | model-table code | S5 |
-| D2 | run-folder code | S4 |
-| D3 | tool list passed twice | S1 |
-| D4 | config defaults written three times | S7 |
-| D5 | `tools_for_tag` | S1 |
-| D6 | system-prompt check twice | S2 |
-| D7 | unused `name` property | S3 |
-| D8 | hard-coded usage strings | S3 |
-| D9 | copied maths tools | S6 (by test, W13) |
-| D10 | error display by hand | S1 (helper), S6 |
-| D11 | `safe_get` / `safe_divide` per chunk | S5 |
-| D12 | scattered separators | S6 |
-| D13 | split and rejoin that does nothing | S2 |
-| — | dead code | S1 (imports), S3 (`runloop`), S7 (`config.py`), S8 (the rest) |
+| Item | Short label | Stage | PR | Covered by |
+| --- | --- | --- | --- | --- |
+| 1 | `tether.py` does not compile | S0 | #10 | `test_import.py` (fails with the line put back; #10); CI `compileall` |
+| 2 | all input lowercased | S3 | #13 | `test_runloop.py::test_query_text_reaches_the_model_unchanged`, `::test_command_name_is_matched_case_blind_and_its_argument_kept` |
+| 3 | unknown tool name crashes | S1 | #11 | `test_tool_logic.py::test_unknown_tool_gives_error_result` |
+| 4 | tool failures sent as `"None"` | S1 | #11 | `test_tether.py::test_model_receives_tool_errors_as_text` |
+| 5 | unbounded tool-call loop | S1 | #11 | `test_tether.py::test_loop_stops_at_the_cap_with_consistent_history` |
+| 6 | condition always true | S1 | #11 | `test_tether.py::test_no_closing_rule_without_content` (added in S8) |
+| 7 | 9 instead of 0 | S5 | #15 | `test_stats.py::test_zero_prompt_eval_duration_gives_zero_tokens_per_second` |
+| 8 | `call-tool` problems | S1, S3 | #11, #13 | `test_call_tool.py` (the result or error shown once: S8); `test_runloop.py::test_call_tool_json_keeps_inner_whitespace` |
+| 9 | model writes files anywhere | S2 | #12 | `test_task_files.py::test_unsafe_paths_are_refused`, `::test_symlink_out_of_the_folder_is_refused`, `::test_refused_paths_write_nothing_outside` |
+| 10 | extracted files cut short | S2 | #12 | `test_markdown_files.py` (round trips, the review's counterexample, model-style nesting) |
+| 11 | extensionless input files skipped | S2 | #12 | `test_task_files.py::test_input_files` |
+| 12 | runs in the same second collide | S4 | #14 | `test_run_folder.py::test_runs_in_the_same_second_get_their_own_folders_in_order` |
+| 13 | small models shown as `0 GB` | S5 | #15 | `test_model_table.py::test_sizes_in_decimal_units`; figures against `ollama list` / `ps` on jebel in S8's smoke test |
+| 14 | `\|` breaks tables | S6 | #16 | `test_render.py` |
+| 15 | tool docstrings don't match | S6 | #16 | `test_tool_schemas.py::test_schema_describes_the_tool_and_every_parameter` |
+| 16 | `ps` uses a private method | S5 | #15 | `test_connection.py::test_ps_uses_the_public_method` |
+| 17 | connection errors handled twice | S5 | #15 | `test_connection.py`; `test_fakes.py` (the fake fails like `ollama` 0.6.5) |
+| 18 | startup and exit errors | S3 | #13 | `test_config.py` (invalid file exits 2, one line); `test_runloop.py::test_ctrl_d_ends_the_loop` |
+| 19 | three default models | S7 | #17 | `test_config.py::test_shipped_config_equals_the_defaults` |
+| 20 | `log.root_folder` unused | S4 | #14 | `test_run_folder.py::test_harness_writes_the_log_where_the_config_says` |
+| 21 | launcher problems | S0, S3, S7 | #10, #13, #17 | CI launcher step; `test_config.py::test_launcher_passes_every_argument_to_the_harness`; `test_launcher.py` |
+| 22 | mixed time units | S5 | #15 | `test_stats.py::test_durations_are_in_seconds` |
+| 23 | different run-folder formats | S4 | #14 | `test_run_folder.py::test_query_run_folder`, `::test_dialog_run_folder`, `::test_task_run_folder` |
+| 24 | tool sets per mode undocumented | S7 | #17 | README ("Commands", "Tools"); documentation, no test |
+| 25 | pyright ignores a missing folder | S0 | #10 | `pyrightconfig.json`; configuration, no test (pyright is not in CI, W2) |
+| 26 | mixed error formats and output | S1, S6 | #11, #16 | `test_display.py::test_no_hand_made_error_displays`; `test_tool_schemas.py::test_search_internet_returns_json` |
+| 27 | typos and stale text | S2, S8 | #12, #18 | the docstring (S2); `ChatRole.ASSISTANT`: a leftover misspelling would fail `test_import.py` |
+| 28 | unused `system_message` | S1 | #11 | `test_tether.py::test_system_prompt_only_when_given` |
+| 29 | no check for duplicate tool names | S1 | #11 | `test_tool_logic.py::test_duplicate_tool_names_make_load_tools_raise` |
+| 30 | no tests | S0, then every stage | #10–#18 | `tests/`, run by CI on Python 3.10 and 3.14 |
+| 31 | no argument validation | S3 | #13 | `test_commands.py` |
+| 32 | dependencies | S0 | #10 | CI installs the exact pins on 3.10 and 3.14 |
+| 33 | unbuilt specification items | S8 | #18 | `docs/SPECIFICATION.md` status lines (W14); documentation, no test |
+| 34 | binary inputs skipped silently | S2 | #12 | `test_task_files.py::test_input_files` (binary and Latin-1 files named) |
+| D1 | model-table code | S5 | #15 | `test_model_table.py` |
+| D2 | run-folder code | S4 | #14 | `test_run_folder.py` |
+| D3 | tool list passed twice | S1 | #11 | `test_tether.py::test_follow_up_requests_get_the_same_tools` |
+| D4 | config defaults written three times | S7 | #17 | `test_config.py::test_shipped_config_equals_the_defaults` |
+| D5 | `tools_for_tag` | S1 | #11 | deleted; `test_tool_logic.py::test_load_tools_filters_by_tag` covers the filter that stays |
+| D6 | system-prompt check twice | S2 | #12 | one `try`/`except`; `test_task_files.py::test_task_run_extracts_a_markdown_file_with_a_code_block_whole` runs it |
+| D7 | unused `name` property | S3 | #13 | `test_commands.py::test_every_usage_starts_with_the_command` (no command has `name`) |
+| D8 | hard-coded usage strings | S3 | #13 | `test_commands.py::test_every_usage_starts_with_the_command` |
+| D9 | copied maths tools | S6 | #16 | `test_tool_schemas.py` (by test, W13) |
+| D10 | error display by hand | S1, S6 | #11, #16 | `test_display.py::test_no_hand_made_error_displays` |
+| D11 | `safe_get` / `safe_divide` per chunk | S5 | #15 | `test_stats.py::test_missing_fields_count_as_zero` |
+| D12 | scattered separators | S6 | #16 | `test_display.py::test_rules_are_one_width` |
+| D13 | split and rejoin that does nothing | S2 | #12 | `test_task_files.py::test_task_run_extracts_a_markdown_file_with_a_code_block_whole` (the prompt holds the file block) |
+| — | dead code | S1, S3, S7, S8 | #11, #13, #17, #18 | deleted: unused imports (S1, S2, S5), `runloop`'s dead branches and `ListToolsCommand.__init__` (S3), `Config(cast=[Enum])` and the `default_factory` lambdas (S7), `OllamaModel`, `display_markdown`, `write_lines_to_text_file_async` (S8); `tools_for_tag` (S1). `pyflakes src tests` reports nothing but the deliberate `readline` import |
 
-Every item from the independent review of this plan, and where it went.
+Every item from the independent review of this plan, where it went, and what
+covers it.
 
-| Item | Short label | Where |
-| --- | --- | --- |
-| E1 | streaming chat raises raw `httpx.ConnectError` | "What was checked", W1, S5 |
-| E2 | S0 couldn't start the launcher | W11, S0 |
-| E3 | `.` and `a/..` accepted; one failed write skips the rest | W5, S2 |
-| E4 | model-style nested fences still cut short | W6 (both), S2 |
-| E5 | capped loop leaves unanswered tool calls | W4, S1 |
-| E6 | model-table test couldn't be built | S5 |
-| E7 | `use-model foo` refused when `foo:latest` exists | S3 |
-| G1 | no way to name a local config | W17, S3, S8 |
-| G2 | Ctrl-C silently cancels the next command; Ctrl-D in `dialog` | W16, S3 |
-| G3 | dotfiles, harness paths, non-UTF-8 input | W18, S2 |
-| G4 | raw log loses the tool rounds | W8, S4 |
-| G5 | whitespace lost inside JSON arguments | W9, W15, S3 |
-| G6 | unused `tabulate`; Python 3.10 untested | W2, W10, S0 |
-| G7 | tests that couldn't fail or needed unnamed setup | S0, S1, S3, S4 |
-| I1 | test schemas through Ollama's converter | W13, S6 |
-| I2 | one size unit, labelled to match | S5 |
-| I3 | `display_error` from S1; split the old S6 | S1, S6, S7 |
-| I4 | CRLF round trip; unmarked blocks | W6, S2 |
-| I5 | small inaccuracies (`-10` sorting, `divide`'s docstring, `collections.abc`) | W7, W10, S6 |
+| Item | Short label | Where | PR | Covered by |
+| --- | --- | --- | --- | --- |
+| E1 | streaming chat raises raw `httpx.ConnectError` | "What was checked", W1, S5 | #10, #15 | `test_fakes.py::test_unreachable_stream_raises_connect_error_when_read`; `test_connection.py::test_streamed_chat_that_cannot_connect` |
+| E2 | S0 couldn't start the launcher | W11, S0 | #10 | CI launcher step (first line, `./yoke help`) |
+| E3 | `.` and `a/..` accepted; one failed write skips the rest | W5, S2 | #12 | `test_task_files.py::test_unsafe_paths_are_refused`, `::test_one_failed_write_does_not_stop_the_rest` |
+| E4 | model-style nested fences still cut short | W6 (both), S2 | #12 | `test_markdown_files.py::test_model_style_nested_fences_keep_both_files_whole`; `test_task_files.py::test_task_run_extracts_a_markdown_file_with_a_code_block_whole` |
+| E5 | capped loop leaves unanswered tool calls | W4, S1 | #11 | `test_tether.py::test_capped_dialog_turn_leaves_a_valid_history_for_the_next_turn`, `::test_tool_calls_in_the_last_request_are_answered_too` |
+| E6 | model-table test couldn't be built | S5 | #15 | `test_model_table.py::test_model_without_size_or_details_gives_a_row`, `::test_ps_table_converts_size_vram` |
+| E7 | `use-model foo` refused when `foo:latest` exists | S3 | #13 | `test_commands.py::test_use_model_accepts_a_name_without_latest` |
+| G1 | no way to name a local config | W17, S3, S8 | #13, #18 | `test_config.py::test_named_config_is_loaded`, `::test_launcher_passes_every_argument_to_the_harness`; the smoke test runs with `--config` |
+| G2 | Ctrl-C silently cancels the next command; Ctrl-D in `dialog` | W16, S3 | #13 | `test_runloop.py` (Ctrl-C at the prompt, a real `SIGINT` mid-request, Ctrl-C and Ctrl-D in `dialog`); by hand in a pseudo-terminal (#13) and on jebel (#18) |
+| G3 | dotfiles, harness paths, non-UTF-8 input | W18, S2 | #12 | `test_task_files.py::test_input_files` |
+| G4 | raw log loses the tool rounds | W8, S4 | #14 | `test_run_folder.py::test_every_tool_round_is_logged_under_its_own_header` |
+| G5 | whitespace lost inside JSON arguments | W9, W15, S3 | #13 | `test_runloop.py::test_call_tool_json_keeps_inner_whitespace` |
+| G6 | unused `tabulate`; Python 3.10 untested | W2, W10, S0 | #10 | CI matrix 3.10 and 3.14; `tabulate` removed |
+| G7 | tests that couldn't fail or needed unnamed setup | S0, S1, S3, S4 | #10, #11, #13, #14 | the launcher check runs `./yoke help`; `call-tool` tests patch `load_tools`; `builtins.input` patched; `new_run_folder(now=...)` |
+| I1 | test schemas through Ollama's converter | W13, S6 | #16 | `test_tool_schemas.py` |
+| I2 | one size unit, labelled to match | S5 | #15 | `test_model_table.py::test_sizes_in_decimal_units` |
+| I3 | `display_error` from S1; split the old S6 | S1, S6, S7 | #11, #16, #17 | `test_display.py` |
+| I4 | CRLF round trip; unmarked blocks | W6, S2 | #12 | `test_markdown_files.py` (CRLF cases, `::test_marker_inside_unmarked_block_is_not_extracted`) |
+| I5 | small inaccuracies (`-10` sorting, `divide`'s docstring, `collections.abc`) | W7, W10, S6 | #10, #14, #16 | `test_run_folder.py` (two-digit suffixes sort); `test_tool_schemas.py`; `typing_extensions` gone (S0) |
 
 ## Order and size
 

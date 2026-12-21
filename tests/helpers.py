@@ -9,7 +9,7 @@ def unanswered_tool_calls(messages: list[Any]) -> list[str]:
     """Names of tool calls in assistant messages that no following tool message answers."""
     missing: list[str] = []
     for i, message in enumerate(messages):
-        if message.get("role") != ChatRole.ASSISTENT.value:
+        if message.get("role") != ChatRole.ASSISTANT.value:
             continue
         calls = message.get("tool_calls") or []
         answers = []

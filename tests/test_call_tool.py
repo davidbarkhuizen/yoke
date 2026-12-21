@@ -28,8 +28,16 @@ async def test_tool_without_arguments_succeeds(command) -> None:
     assert await command.execute("m", "get_current_date_time") is True
 
 
-async def test_failing_tool_returns_false(command) -> None:
+async def test_failing_tool_returns_false_and_shows_the_error_once(command, console, capsys) -> None:
     assert await command.execute("m", 'divide {"dividend": 1, "divisor": 0}') is False
+    shown = console.text() + capsys.readouterr().out
+    assert shown.count("error: divide failed: ZeroDivisionError") == 1
+
+
+async def test_result_is_shown_once(command, console, capsys) -> None:
+    assert await command.execute("m", 'divide {"dividend": 1, "divisor": 4}') is True
+    shown = console.text() + capsys.readouterr().out
+    assert shown.count("0.25") == 1
 
 
 async def test_invalid_json_prints_usage(command, console) -> None:

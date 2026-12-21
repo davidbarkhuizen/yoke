@@ -8,18 +8,8 @@ from ollama import Message
 class ChatRole(Enum):
     USER = "user"
     SYSTEM = "system"
-    ASSISTENT = "assistant"
+    ASSISTANT = "assistant"
     TOOL = "tool"
-
-
-@dataclass
-class OllamaModel:
-    name: str | None
-    size_MB: int | None
-    family: str | None
-    format: str | None
-    parameters: str | None
-    quantization: str | None
 
 
 @dataclass
