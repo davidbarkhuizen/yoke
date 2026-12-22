@@ -2,6 +2,8 @@
 
 **Owner's answer, 2026-12-22: build it; P1 no (V2 skips the iptables step).**
 
+**Status: finished 2026-12-22.** V1 #32, V2 #33 (the live check below).
+
 During the small-fixes live check (U4, 2026-12-21), jebel lost power while the first
 query was waiting for its model to load. The harness then waited for 15 minutes with
 no message, until the test driver gave up. Ctrl-C would have cancelled it, but
@@ -336,3 +338,23 @@ handover.
 | the server's process hangs, its machine up | C4 | V1 |
 | unclear or wrong messages | C6 | V1 |
 | long legitimate waits must not fail | C1, C4 | V1 (normal use), V2 |
+
+## V2 result (2026-12-22, jebel)
+
+Run with the defaults (`connect_timeout_s` 10, `read_timeout_s` 3600,
+`dead_server_after_s` 60). jebel's power limits read 65/65 W, 29 GB was available
+before the run, and nothing was loaded.
+
+| Check | Seen |
+| --- | --- |
+| `? Reply with one word: hello`, cold | a 57 s load, then 12 s of prompt evaluation: about 70 s with no bytes, longer than the 30 s keepalive idle time. Answered `hello`, `done_reason` stop, no error |
+| `! summarise-code yoke-r3` (39 files, 21,640 prompt tokens) | 437 s of prompt evaluation with no bytes, then 3,386 tokens over 1,192 s; `done_reason` stop, `output.md` written, no error. The session ran from 14:57:47 to 15:26:28 and exited 0 |
+| `list-models` against jebel on a port with no server (11999) | `error: cannot reach ollama at jebel.local:11999`, after 0.5 s |
+| `list-models` against an unused LAN address (192.168.1.250) | `error: cannot reach ollama at 192.168.1.250:11434`, after 3.5 s; the address lookup on the LAN fails before the 10 s connect timeout |
+
+So the long silent waits that are normal here still succeed. Detecting a dead peer
+was not run live (P1); it is covered by V1's tests: the options read back from the
+live socket, and the `ETIMEDOUT` message.
+
+Afterwards jebel had 7 GB available and no swap.
+
