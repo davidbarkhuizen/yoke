@@ -1,5 +1,7 @@
 # Workplan: notice when the Ollama server stops answering
 
+**Owner's answer, 2026-12-22: build it; P1 no (V2 skips the iptables step).**
+
 During the small-fixes live check (U4, 2026-12-21), jebel lost power while the first
 query was waiting for its model to load. The harness then waited for 15 minutes with
 no message, until the test driver gave up. Ctrl-C would have cancelled it, but
@@ -236,7 +238,9 @@ stage starts.
 
   Nothing changes on jebel; Ollama finishes or drops the request on its own.
   Default if unanswered: V2 skips this step, and C1 is shown by V1's socket test
-  only, which the plan will say.
+  only, which the plan will say. **Answered 2026-12-22: skip it.** Dead-peer
+  detection is shown by V1's tests: the options on the live socket, and the
+  `ETIMEDOUT` message.
 
 ## Stages
 
@@ -257,9 +261,12 @@ probe. So V0 needs no PR of its own.
 
 - `config.py`: `connect_timeout_s`, `read_timeout_s` and `dead_server_after_s` on
   `OllamaConfig`, with load checks; the shipped config regenerated.
-- `tether.py`: `new_async_ollama_client(ollama_config)` and `keepalive_options`;
-  `yoke.py` passes `config.ollama`.
-- `command_logic.py`: the C6 messages.
+- `client.py` (new; as built, rather than in `tether.py`):
+  `new_async_ollama_client(ollama_config)` and `keepalive_options`; `yoke.py` passes
+  `config.ollama`.
+- `command_logic.py`: the C6 messages. As built, the handler's bare `print()`
+  before each error line is dropped: since U2 the stream ends its own line, so it
+  only added a blank line.
 - `tools/probe_client_timeouts.py`.
 - README:
   - the three settings and what each guards against

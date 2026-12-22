@@ -30,6 +30,12 @@ class OllamaConfig:
     host: str = "localhost"
     port: int = 11434
     default_model: str = "qwen3.6:35b-a3b_think-code"
+    # How long to wait (client-timeout workplan): for a connection (C3); for any bytes from the
+    # server, null = for ever (C4); and until a server that stopped answering keepalive probes
+    # counts as gone, null = keepalive off (C1, C2).
+    connect_timeout_s: int | float = 10
+    read_timeout_s: int | float | None = 3600
+    dead_server_after_s: int | float | None = 60
 
 
 @dataclass
@@ -73,6 +79,11 @@ def load_config_from_json_file(json_file_path: str) -> YokeConfig:
         config: YokeConfig = from_dict(data_class=YokeConfig, data=data)
     except DaciteError as e:
         raise ConfigError(f"{json_file_path} is invalid: {e}") from e
+
+    for name in ("connect_timeout_s", "read_timeout_s", "dead_server_after_s"):
+        value = getattr(config.ollama, name)
+        if value is not None and (isinstance(value, bool) or value <= 0):
+            raise ConfigError(f"{json_file_path} is invalid: ollama.{name} must be a positive number, not {value!r}")
 
     warnings: list[str] = []
     for name, settings in config.models.items():
