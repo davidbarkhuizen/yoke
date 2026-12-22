@@ -58,6 +58,9 @@ settings:
 - `ollama.host` / `ollama.port`: where the Ollama server is listening
 - `ollama.default_model`: the model selected at startup (change it at runtime
   with `use-model`)
+- `ollama.connect_timeout_s`, `ollama.read_timeout_s`,
+  `ollama.dead_server_after_s`: when to give up on the server (see
+  [Timeouts](#timeouts))
 - `folders.system`: root of the task template tree
 - `folders.user`: root of user specifications and generated output
 - `log.root_folder`: where the raw log of every model request goes (see
@@ -111,6 +114,30 @@ capability. The request still goes out; the server decides.
 Memory for the context comes on top of the weights. For `qwen3.6:35b-a3b` it is
 about 20 KB per token: 32k costs about 0.7 GB, and 128k about 2.7 GB. Its maximum
 context is 262144.
+
+### Timeouts
+
+The server sends nothing between a request and its first token. That gap covers
+loading the model (about a minute for `qwen3.6:35b-a3b` on jebel) and evaluating
+the whole prompt (about 50–70 tokens/s cold, so 7–11 minutes for a full 32k
+prompt). A long silent wait is normal, so a dead server is detected another way:
+
+- `dead_server_after_s` (default 60): TCP keepalive. While the server computes, its
+  machine answers the keepalive probes; if the machine is gone (power cut, network
+  down), the request fails after about this long with
+  `lost connection to ollama at ...: no answer for 60 s`. `null` turns keepalive
+  off.
+- `connect_timeout_s` (default 10): a server that doesn't accept the connection
+  gives `cannot reach ollama at ...`.
+- `read_timeout_s` (default 3600): the longest wait for any bytes from the server,
+  a backstop for a server whose process hangs. It gives
+  `no response from ollama at ... for 3600 s`. An hour covers about 200k prompt
+  tokens at jebel's speed. Raise it if `num_ctx` is near the model's maximum;
+  `null` waits for ever.
+
+Ctrl-C cancels a request at any time. Keepalive uses Linux's socket options in full;
+on macOS there is no user timeout, and on Windows only the system's keepalive
+timings apply, so there the read timeout is the backstop.
 
 ## Run
 
@@ -322,6 +349,7 @@ src/
     ├── run_folder.py              # new_run_folder(), save_run()
     ├── raw_log.py                 # the log of every request
     ├── model_check.py             # settings line; warnings against the model
+    ├── client.py                  # the Ollama client: timeouts, TCP keepalive
     ├── tether.py                  # Ollama chat + tool-call handling
     ├── command/commands/          # one module per command
     └── tool/

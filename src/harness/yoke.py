@@ -19,7 +19,7 @@ from harness.command.commands.task import TaskCommand
 from harness.command.commands.use_model import UseModelCommand
 from harness import raw_log
 from harness.interrupt import read_line, run_interruptible
-from harness.tether import new_async_ollama_client
+from harness.client import new_async_ollama_client
 from markdown.display import display_error, display_plain, new_markdown_console
 
 
@@ -118,7 +118,7 @@ async def harness_llm(client: AsyncClient, config: YokeConfig):
 
 
 async def yoke(config: YokeConfig):
-    client = new_async_ollama_client(config.ollama.host, config.ollama.port)
+    client = new_async_ollama_client(config.ollama)
     try:
         await harness_llm(client, config)
     finally:

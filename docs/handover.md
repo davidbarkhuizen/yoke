@@ -24,14 +24,12 @@ it. Last written 2026-12-21 (third session).
   `sudo` and no `touch`. If the timestamp reset was deliberate, it comes back under
   its own name.
 
-## Open items (none planned; ask the owner first)
+## Open items
 
-1. **No client timeout.** `new_async_ollama_client` sets no timeout, so when the
-   server disappears mid-request (jebel lost power during U4's first attempt), the
-   harness waits forever with no message. Ctrl-C still cancels. A connect timeout
-   plus a long read timeout (model loads take about a minute, and prompt evaluation
-   of a full 32k context about 8) would turn this into one `cannot reach` or
-   `lost connection` line through the one handler.
+1. **Client timeout**: planned in
+   [`client-timeout-workplan.md`](client-timeout-workplan.md) (#31, C1–C8); go
+   given 2026-12-22, with P1 = no iptables step. V1 is in #32; V2 (the live check)
+   remains.
 2. **Waiting on the next `ollama` release** (see below).
 
 The small-fixes workplan is finished (#26–#30):

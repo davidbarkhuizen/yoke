@@ -9,10 +9,6 @@ from markdown.display import RESPONSE_RULE, THINKING_RULE, display_error, rule
 from model.model import ChatRole, PromptStats, RawPromptRequest, RawPromptResponse, ToolResult
 
 
-def new_async_ollama_client(host: str, port: int) -> AsyncClient:
-    return AsyncClient(host=f"http://{host}:{port}")
-
-
 def new_message(
     role: ChatRole, content: str, tool_calls: list[Message.ToolCall] | None = None, tool_name: str | None = None
 ) -> dict[str, Any]:

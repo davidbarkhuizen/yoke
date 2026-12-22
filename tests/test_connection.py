@@ -34,10 +34,10 @@ async def test_list_that_cannot_connect(console) -> None:
 
 
 async def test_lost_connection_mid_stream(workdir, console) -> None:
-    client = FakeAsyncClient(streams=[[chunk(M, content="half"), httpx.ReadTimeout("timed out")]])
+    client = FakeAsyncClient(streams=[[chunk(M, content="half"), httpx.ReadError("connection reset by peer")]])
     assert await run(console, QueryCommand, client, "hi") is False
     out = console.text()
-    assert "error: lost connection to ollama at localhost:11434: ReadTimeout: timed out" in out
+    assert "error: lost connection to ollama at localhost:11434: ReadError: connection reset by peer" in out
     assert "Traceback" not in out
 
 
