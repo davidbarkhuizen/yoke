@@ -1,7 +1,7 @@
 # Handover
 
 The current state only, for the next session. Rewrite this file rather than adding to
-it. Last written 2026-12-22.
+it. Last written 2026-12-23.
 
 ## State
 
@@ -29,7 +29,6 @@ it. Last written 2026-12-22.
 1. **Waiting on the next `ollama` release** (see below).
 2. **Noted, not planned** (the client-timeout plan's "Not in this plan"; ask the
    owner first):
-   - a "waiting for the model" indicator for the silent gap before the first token
    - per-request timeouts
    - retrying a failed request
 
@@ -38,6 +37,13 @@ The client-timeout workplan is finished (#31–#33):
 timeouts and TCP keepalive (`ollama.connect_timeout_s` 10,
 `read_timeout_s` 3600, `dead_server_after_s` 60), so a server that vanishes
 mid-request fails with one line after about a minute.
+
+The waiting-indicator workplan is finished (#34–#36):
+[`waiting-indicator-workplan.md`](waiting-indicator-workplan.md). On a terminal,
+`harness/waiting.py` shows `waiting for MODEL: loading the model, 0:42` (or
+`reading the prompt`) until the first chunk, from `ps` every 2 s; the stats add
+`model loaded in N seconds`; `harness.show_waiting` turns the line off. Not done
+(A7): a time-remaining estimate.
 
 The small-fixes workplan is finished (#26–#30):
 [`small-fixes-2026-12-21-workplan.md`](small-fixes-2026-12-21-workplan.md).

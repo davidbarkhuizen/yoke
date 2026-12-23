@@ -79,13 +79,13 @@ async def _show_and_poll(
     status: Status, text: WaitingText, client: AsyncClient, num_ctx: int | None, delay_s: float, poll_s: float
 ) -> None:
     await asyncio.sleep(delay_s)
-    status.start()
-    model = text.model
     while True:
         try:
-            text.phase = phase_from_ps(await client.ps(), model, num_ctx)
+            text.phase = phase_from_ps(await client.ps(), text.model, num_ctx)
         except Exception:
             pass  # the phase stays; the request itself reports a dead server
+        # Drawn only after the first answer, so a loaded model never flashes "loading" (B2).
+        status.start()
         await asyncio.sleep(poll_s)
 
 
