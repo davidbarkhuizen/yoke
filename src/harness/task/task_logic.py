@@ -168,7 +168,7 @@ async def execute_task(
     display_plain(console, settings_line(model, rq.settings, source))
 
     rsp: RawPromptResponse = await prompt_and_handle_tool_calls(
-        console, client, model, rq, config.harness.max_tool_rounds
+        console, client, model, rq, config.harness.max_tool_rounds, show_waiting=config.harness.show_waiting
     )
 
     await save_run(console, rsp, user_prompt_root_folder_path / "generated")

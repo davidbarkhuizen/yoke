@@ -41,6 +41,8 @@ class OllamaConfig:
 @dataclass
 class HarnessConfig:
     max_tool_rounds: int = 10
+    # A status line while waiting for a reply's first chunk, on a terminal only (waiting-indicator A3).
+    show_waiting: bool = True
 
 
 @dataclass

@@ -67,6 +67,8 @@ settings:
   [Log](#log))
 - `harness.max_tool_rounds`: how many rounds of tool calls one request may make
   (see [Tools](#tools))
+- `harness.show_waiting`: the status line while waiting for a reply (see
+  [Output](#output)); `false` turns it off
 - `models`: what each request is sent with, per model (see
   [Request settings](#request-settings))
 
@@ -247,6 +249,20 @@ first, under a `~~~~` rule. The answer follows between two `----` rules, and the
 the token counts. Each of these starts on a line of its own, however the stream
 ends (a tool call, a cut-off, an error or Ctrl-C).
 
+Until the first piece of a reply arrives, which can take minutes for a model load
+or a long prompt, one line shows what the harness is waiting for and for how long:
+
+```
+⠋ waiting for qwen3.6:35b-a3b_think-code: loading the model, 0:42
+⠋ waiting for qwen3.6:35b-a3b_think-code: reading the prompt, 3:10
+```
+
+The phase comes from asking the server every 2 s which models are loaded. The
+line appears after a second, is erased when the reply starts (or on an error or
+Ctrl-C), and is shown only on a terminal: piped output gets none of it. When the
+model had to be loaded first, the token counts are followed by
+`model loaded in N seconds`.
+
 Each run folder may contain:
 
 | File | Contents |
@@ -350,6 +366,7 @@ src/
     ├── raw_log.py                 # the log of every request
     ├── model_check.py             # settings line; warnings against the model
     ├── client.py                  # the Ollama client: timeouts, TCP keepalive
+    ├── waiting.py                 # the status line while waiting for a reply
     ├── tether.py                  # Ollama chat + tool-call handling
     ├── command/commands/          # one module per command
     └── tool/
