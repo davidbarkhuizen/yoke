@@ -57,6 +57,13 @@ async def test_loading_then_reading(capsys) -> None:
     assert out.index(LOADING) < out.index(READING)
 
 
+async def test_a_loaded_model_never_shows_loading(capsys) -> None:
+    client = FakeAsyncClient(streams=[gap()], ps_answers=[[running_model(M, 32768)]])
+    await prompt(terminal(), client, M, request())
+    out = capsys.readouterr().out
+    assert READING in out and LOADING not in out
+
+
 @pytest.mark.parametrize(
     "listed, num_ctx, phase",
     [

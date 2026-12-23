@@ -1,5 +1,9 @@
 # Workplan: show that the harness is waiting for the model
 
+**Owner's answer, 2026-12-23: build it; J1 as proposed.**
+
+**Status: finished 2026-12-23.** B1 #35, B2 #36 (the live check below, and one fix).
+
 Between sending a request and its first token, Ollama sends nothing, and the
 harness shows nothing. On jebel that gap is about a minute for a model load, plus
 the prompt evaluation: 7 minutes for the 21,640-token `summarise-code` prompt, and
@@ -284,3 +288,27 @@ finished, and update the handover.
 | a clean terminal after the reply, an error or Ctrl-C | A4 | B1, B2 |
 | the wait explained afterwards | A6 | B1, B2 |
 | tool rounds | A8 | B1, B2 |
+
+## B2 result (2026-12-23, jebel)
+
+Run in an 80×40 pty (a pty driver in the session scratch, as in U4) with the defaults
+and `models {"*": {}}`. jebel's power limits read 65/65 W, 29 GB was available,
+no swap, and nothing was loaded. Times are from sending each command.
+
+| Check | Seen |
+| --- | --- |
+| `? Reply with one word: hello`, cold | status at 1.1 s, `loading the model, 0:01`; `reading the prompt, 0:55` at 55.9 s; the thinking rule at 66.8 s; stats end with `model loaded in 54.6 seconds` |
+| `! summarise-code yoke-r3`, model loaded | `reading the prompt, 0:01` at 1.2 s, counting to `7:15`; thinking at 435 s; the reply then streamed to the end (prompt back at 1,569 s) |
+| `? what day of the week is it` (tool rounds) | a status for each request: `0:12`, then `0:01` and `0:02` for the warm rounds; `Today is Wednesday.` |
+| `use-model qwen3.6:35b-a3b`, then `?` and Ctrl-C at 6 s | `loading the model, 0:06`, then the line erased and `cancelled`, the rule and the prompt; exit 0 |
+| the same `?` piped (stdin and stdout) | no escape codes and no status text in the output; jebel's log shows one `/api/chat` and no `/api/ps` from the run; `model loaded in 50.9 seconds` printed |
+
+Every status ended the same way in the raw transcript: show-cursor, cursor up one
+line, erase line, and the rule (or `cancelled`) written in its place. Nothing of it
+was left on screen.
+
+**One fix, in #36.** In the tool-round check the line read `loading the model` for
+0.2 s although the model was loaded: the phase started as "loading" and the first
+`ps` answer came just after the line was drawn. Now the line is drawn only after the
+first `ps` answer (or failure), so a loaded model goes straight to
+`reading the prompt`. Test: `test_a_loaded_model_never_shows_loading`.
