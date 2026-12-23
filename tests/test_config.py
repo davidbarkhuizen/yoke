@@ -26,6 +26,12 @@ def test_wrong_field_type_exits_2(workdir: Path, capsys) -> None:
     assert capsys.readouterr().err.startswith("c.json is invalid:")
 
 
+def test_show_waiting_must_be_a_bool(workdir: Path, capsys) -> None:
+    (workdir / "c.json").write_text(json.dumps({"harness": {"show_waiting": "yes"}}))
+    assert main(["--config", "c.json"]) == 2
+    assert capsys.readouterr().err.startswith("c.json is invalid:")
+
+
 def test_non_object_exits_2(workdir: Path, capsys) -> None:
     (workdir / "c.json").write_text("[]")
     assert main(["--config", "c.json"]) == 2

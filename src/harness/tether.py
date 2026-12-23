@@ -5,6 +5,7 @@ from ollama import AsyncClient, ChatResponse, Message
 from harness import raw_log
 from harness.model_check import check_request
 from harness.tool.tool_logic import call_tool
+from harness.waiting import waiting_status
 from markdown.display import RESPONSE_RULE, THINKING_RULE, display_error, rule
 from model.model import ChatRole, PromptStats, RawPromptRequest, RawPromptResponse, ToolResult
 
@@ -59,6 +60,16 @@ class StreamPrinter:
         print(text, flush=True)
 
 
+LOAD_LINE_FROM_S = 1.0
+"""A load at least this long gets a stats line of its own (A6)."""
+
+
+def load_line(stats: PromptStats) -> str | None:
+    if stats.load_duration_s >= LOAD_LINE_FROM_S:
+        return f"model loaded in {stats.load_duration_s:.1f} seconds"
+    return None
+
+
 def prompt_stats_from_chat_response(model: str, chat_response: ChatResponse) -> PromptStats:
     """The stats of a request, from its final chunk. A field that is missing or None counts as 0."""
     return PromptStats(
@@ -74,7 +85,12 @@ def prompt_stats_from_chat_response(model: str, chat_response: ChatResponse) -> 
 
 
 async def prompt(
-    console, client: AsyncClient, model: str, rq: RawPromptRequest, tool_round: int = 0
+    console,
+    client: AsyncClient,
+    model: str,
+    rq: RawPromptRequest,
+    tool_round: int = 0,
+    show_waiting: bool = True,
 ) -> RawPromptResponse:
 
     # system_prompt_length: int = len(rq.system_prompt)
@@ -123,6 +139,41 @@ async def prompt(
             settings=rq.settings,
         )
 
+    def handle(chat_response: ChatResponse) -> None:
+        nonlocal rsp_content_text, rsp_thinking_text, rsp_stats
+        chat_responses.append(chat_response)
+
+        responding_model: str | None = chat_response.model
+        if responding_model and responding_model != model:
+            raise ValueError(
+                f"response model mismatch. requested a response from {model}, but actually received one from {responding_model}"
+            )
+
+        message = chat_response.get("message", None)
+        if message is None:
+            return
+
+        thinking: str | None = message.get("thinking", None)
+        if thinking:
+            if len(rsp_thinking_text) == 0:
+                out.line(rule(THINKING_RULE))
+            rsp_thinking_text += thinking
+            out.write(thinking)
+
+        content: str = message.get("content", None)
+        if content is not None and content != "":
+            if len(rsp_content_text) == 0:
+                out.line(rule(RESPONSE_RULE))
+            rsp_content_text += content
+            out.write(content)
+
+        tool_calls = message.get("tool_calls", None)
+        if tool_calls is not None and len(tool_calls) > 0:
+            rsp_tool_calls.extend(tool_calls)
+
+        if chat_response.get("done", False):
+            rsp_stats = prompt_stats_from_chat_response(model, chat_response)
+
     tools: list[Callable] = [tool.function for tool in rq.tools]
     failure: BaseException | None = None
     try:
@@ -134,39 +185,13 @@ async def prompt(
             think=rq.settings.think,
             options=rq.settings.chat_options(),
         )
-        async for chat_response in stream:
-            chat_responses.append(chat_response)
-
-            responding_model: str | None = chat_response.model
-            if responding_model and responding_model != model:
-                raise ValueError(
-                    f"response model mismatch. requested a response from {model}, but actually received one from {responding_model}"
-                )
-
-            message = chat_response.get("message", None)
-            if message is None:
-                continue
-
-            thinking: str | None = message.get("thinking", None)
-            if thinking:
-                if len(rsp_thinking_text) == 0:
-                    out.line(rule(THINKING_RULE))
-                rsp_thinking_text += thinking
-                out.write(thinking)
-
-            content: str = message.get("content", None)
-            if content is not None and content != "":
-                if len(rsp_content_text) == 0:
-                    out.line(rule(RESPONSE_RULE))
-                rsp_content_text += content
-                out.write(content)
-
-            tool_calls = message.get("tool_calls", None)
-            if tool_calls is not None and len(tool_calls) > 0:
-                rsp_tool_calls.extend(tool_calls)
-
-            if chat_response.get("done", False):
-                rsp_stats = prompt_stats_from_chat_response(model, chat_response)
+        # The silent gap before the first chunk has a status line of its own (A4).
+        async with waiting_status(console, client, model, rq.settings, enabled=show_waiting):
+            first: ChatResponse | None = await anext(stream, None)
+        if first is not None:
+            handle(first)
+            async for chat_response in stream:
+                handle(chat_response)
 
     except BaseException as e:
         # Connection and server errors go on to the one handler, execute_harness_command.
@@ -188,6 +213,9 @@ async def prompt(
         out.line(
             f"{rsp_stats.eval_count} tokens generated in {rsp_stats.eval_duration_s:.2f} seconds => {rsp_stats.tokens_out_per_second:.1f} tokens per second"
         )
+        loaded: str | None = load_line(rsp_stats)
+        if loaded is not None:
+            out.line(loaded)
 
     return new_raw_prompt_response()
 
@@ -201,7 +229,12 @@ def tool_message(tool_call: Message.ToolCall, text: str) -> dict[str, Any]:
 
 
 async def prompt_and_handle_tool_calls(
-    console, client: AsyncClient, model: str, rq: RawPromptRequest, max_tool_rounds: int
+    console,
+    client: AsyncClient,
+    model: str,
+    rq: RawPromptRequest,
+    max_tool_rounds: int,
+    show_waiting: bool = True,
 ) -> RawPromptResponse:
     """Prompt, run the tools the model asks for, and prompt again, for at most `max_tool_rounds` rounds.
 
@@ -211,7 +244,7 @@ async def prompt_and_handle_tool_calls(
     """
 
     await check_request(console, client, model, rq.settings)
-    rsp: RawPromptResponse = await prompt(console, client, model, rq)
+    rsp: RawPromptResponse = await prompt(console, client, model, rq, show_waiting=show_waiting)
 
     rounds: int = 0
     while len(rsp.tool_calls) > 0 and not rsp.failed:
@@ -234,6 +267,7 @@ async def prompt_and_handle_tool_calls(
                     settings=rq.settings,
                 ),
                 tool_round=rounds + 1,
+                show_waiting=show_waiting,
             )
             # The model was offered no tools; any call it makes anyway is answered too.
             rsp.message_history.extend(tool_message(tc, f"error: {limit_error}") for tc in rsp.tool_calls)
@@ -260,6 +294,7 @@ async def prompt_and_handle_tool_calls(
                 settings=rq.settings,
             ),
             tool_round=rounds,
+            show_waiting=show_waiting,
         )
 
     return rsp

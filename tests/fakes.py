@@ -141,6 +141,8 @@ class FakeAsyncClient:
     - `streams`: scripted chat streams, used one per `chat` call, in order. When
       they run out, `chat` answers with an empty reply.
     - `models` / `running`: what `list()` and `ps()` return.
+    - `ps_answers`: what successive `ps()` calls return, one list of running models
+      per call; the last answer repeats. It takes the place of `running`.
     - `shown`: model name -> what `show()` returns; a model not in it gets a
       `ResponseError` 404, as from the server.
     - `unreachable`: every call fails as it would with no server listening.
@@ -154,7 +156,9 @@ class FakeAsyncClient:
         running: Sequence[ProcessResponse.Model] = (),
         unreachable: bool = False,
         shown: Mapping[str, ShowResponse] | None = None,
+        ps_answers: Sequence[Sequence[ProcessResponse.Model]] = (),
     ):
+        self.ps_answers: deque[list[ProcessResponse.Model]] = deque(list(a) for a in ps_answers)
         self.shown: dict[str, ShowResponse] = dict(shown or {})
         self.streams: deque[Sequence[StreamStep]] = deque(streams)
         self.models = list(models)
@@ -236,6 +240,8 @@ class FakeAsyncClient:
         self._raise_if_told("ps")
         if self.unreachable:
             raise ConnectionError("Failed to connect to Ollama (fake)")
+        if self.ps_answers:
+            self.running = self.ps_answers.popleft() if len(self.ps_answers) > 1 else self.ps_answers[0]
         return ProcessResponse(models=self.running)
 
     async def show(self, model: str) -> ShowResponse:

@@ -27,7 +27,8 @@ class DialogCommand(AbstractHarnessCommand):
             settings=settings_for(self.config, model),
         )
         rsp = await prompt_and_handle_tool_calls(
-            self.console, self.client, model, rq, self.config.harness.max_tool_rounds
+            self.console, self.client, model, rq, self.config.harness.max_tool_rounds,
+            show_waiting=self.config.harness.show_waiting,
         )
 
         await save_run(self.console, rsp, Path(self.config.folders.user) / "dialog")
